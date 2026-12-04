@@ -1,27 +1,38 @@
 # EntropicMem: next steps (one chunk at a time)
 
-> **2026-11-28: the multi-writer contradiction benchmark is on the local branch
-> `evals/multi-writer-contradiction` (cut from `main` at `dac08e2`) and it is
-> not a development chunk.** It adds `evals/multi_writer/` — a generated corpus
+> **2026-12-04: the `v3.0.4` release-prep is on the branch
+> `release/v3.0.4-suite-green` (cut from `origin/main`) and it is not a
+> development chunk.** The `v3.0.3` tag's own test lanes are red — its figures
+> stamp named the local release-prep branch tip the squash merge that landed
+> PR #28 replaced, so the three record guards fail at the tag on a commit no
+> ref carries. `main` is already green (PR #31 re-anchored the record), so
+> 3.0.4 re-anchors the release at the suite-green tree: the version moves to
+> `3.0.4`, the install lines and both `iconUrl` pins move to the new tag, and
+> the figures record re-anchors with the triples unchanged. The next chunk
+> below is unchanged; the GitHub side (push, tag `v3.0.4`, release, both
+> catalog re-pin PRs) is GitHubGert's, and PyPI publication needs the owner's
+> account.
+
+> **2026-11-28: the multi-writer contradiction benchmark — LANDED on `main` as
+> PR #30 (squash `8de76a5`).** It adds `evals/multi_writer/` — a generated corpus
 > in four shapes run through the shipped write and read path under three write
 > protocols — and measures what a stale value does to an answer when a second
 > agent writes about the same key: current-value-first 0/9 (`append`), 6/9
 > (`supersede`), 9/9 (`supersede_guard`), with the echo class named as the
 > residual and concurrent conflicts reported as unresolved. 10 guards, 3
 > mutation checks red, no production line changed. The next chunk below is
-> unchanged; the GitHub side (push, PR, merge) is GitHubGert's.
+> unchanged.
 
-> **2026-11-27: the `v3.0.3` release-prep is on the local branch
-> `release/v3.0.3-mcp-entrypoint` (cut from `main` at `d1c17b8`) and it is not a
-> development chunk.** It bumps the version so the tag carries the
-> `entropicmem-mcp` console script `v3.0.2` predates, adds
+> **2026-11-27: the `v3.0.3` release-prep — LANDED on `main` as PR #28 (squash
+> `fce8c09`), and its release is published.** It bumped the version so the tag
+> carries the `entropicmem-mcp` console script `v3.0.2` predates, added
 > `.github/workflows/release.yml` (build the sdist and wheel on a published
 > release, refuse a tag/version/artifact mismatch or a wheel without the console
 > script or `em/mcp_server.py`, install and handshake the built wheel, attach
-> both files), and fixes `integrations/openbot/plugin.json` (packaged version,
-> tag-pinned icon, the release-wheel install line). The next chunk below is
-> unchanged; the GitHub side of this branch (push, tag, release, catalog PR) is
-> GitHubGert's, and PyPI publication needs the owner's account.
+> both files), and fixed `integrations/openbot/plugin.json` (packaged version,
+> tag-pinned icon, the release-wheel install line). Its figures stamp cited the
+> local branch tip the squash merge replaced — the corrected release is the
+> `v3.0.4` prep above.
 
 **Updated:** 2026-10-28 (forty-fourth pass — **the owner asked for anything outstanding that
 is still autonomous, and to do it now; the sweep opened chunk 48: EM-601's one deferred spec
