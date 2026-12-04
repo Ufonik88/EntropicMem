@@ -1,17 +1,20 @@
 # EntropicMem: next steps (one chunk at a time)
 
-> **2026-12-04: the `v3.0.4` release-prep is on the branch
-> `release/v3.0.4-suite-green` (cut from `origin/main`) and it is not a
-> development chunk.** The `v3.0.3` tag's own test lanes are red — its figures
-> stamp named the local release-prep branch tip the squash merge that landed
-> PR #28 replaced, so the three record guards fail at the tag on a commit no
-> ref carries. `main` is already green (PR #31 re-anchored the record), so
-> 3.0.4 re-anchors the release at the suite-green tree: the version moves to
-> `3.0.4`, the install lines and both `iconUrl` pins move to the new tag, and
-> the figures record re-anchors with the triples unchanged. The next chunk
-> below is unchanged; the GitHub side (push, tag `v3.0.4`, release, both
-> catalog re-pin PRs) is GitHubGert's, and PyPI publication needs the owner's
-> account.
+> **2026-12-04: the `v3.0.4` release-prep — LANDED on `main` as PR #32 (squash
+> `e426062`), its figures record re-anchored one commit later by PR #33 (squash
+> `f406ef4` — the merge touches `tests/`, so the ancestry rule needs the
+> docs-only stamp), and the release is published.** The `v3.0.3` tag's own test
+> lanes were red — its figures stamp named the local release-prep branch tip
+> the squash merge that landed PR #28 replaced, so the three record guards fail
+> at the tag on a commit no ref carries. 3.0.4 re-anchors the release at the
+> suite-green tree: the version moved to `3.0.4`, the install lines and both
+> `iconUrl` pins moved to the new tag, tag `v3.0.4` sits at the landed tip, and
+> the release carries the workflow-built wheel and sdist. Every `test` leg read
+> the figure of record on the exact landed tree, and both catalog re-pin PRs
+> carry the new pin (one written reply is blocked by an upstream org's
+> OAuth-app write restriction; the re-pin commit on that PR's head is the
+> answer). The next chunk below is unchanged; PyPI publication needs the
+> owner's account.
 
 > **2026-11-28: the multi-writer contradiction benchmark — LANDED on `main` as
 > PR #30 (squash `8de76a5`).** It adds `evals/multi_writer/` — a generated corpus

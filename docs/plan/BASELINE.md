@@ -43,7 +43,7 @@ branch's own run read the projection exactly on every `test` leg
 run's `test (3.12)` job log reads it again; a later read pass replaces the
 projection with the landing run's id.
 
-Read as at `7a2c3c5` (the `v3.0.4` release-prep, re-anchored at the suite-green
+Read as at the `v3.0.4` release-prep tip (re-anchored at the suite-green
 tree: the `v3.0.3` tag's figures stamp named the local release-prep branch tip,
 and the squash merge that landed PR #28 replaced that history, so the three
 record guards fail at the tag on a commit no ref carries — `main` is already
