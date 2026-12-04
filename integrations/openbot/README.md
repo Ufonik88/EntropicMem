@@ -22,8 +22,8 @@ served without being migrated — that cutover stays explicit.
 Install the command before connecting — the wheel attached to the release:
 
 ```bash
-pipx install https://github.com/Ufonik88/EntropicMem/releases/download/v3.0.3/entropicmem-3.0.3-py3-none-any.whl
-# or: python3 -m pip install --user https://github.com/Ufonik88/EntropicMem/releases/download/v3.0.3/entropicmem-3.0.3-py3-none-any.whl
+pipx install https://github.com/Ufonik88/EntropicMem/releases/download/v3.0.4/entropicmem-3.0.4-py3-none-any.whl
+# or: python3 -m pip install --user https://github.com/Ufonik88/EntropicMem/releases/download/v3.0.4/entropicmem-3.0.4-py3-none-any.whl
 ```
 
 The package is not on PyPI, so `pipx install entropicmem` does not work yet.
@@ -71,11 +71,11 @@ the server reads only local files.
 |---|---|---|
 | `slug` / server `name` | `entropicmem` | Lowercase, matches the package and tool prefix. |
 | `category` | `productivity` | The marketplace's closest category for agent memory. |
-| `version` | `3.0.3` | The release the listing's claims are true at; a re-pin moves it with the tag. |
+| `version` | `3.0.4` | The release the listing's claims are true at; a re-pin moves it with the tag. |
 | `skills` | `[]` | Marketplace rules keep this empty until pinned skill versions exist. |
 | `privacyPolicyUrl` / `termsUrl` | `null` | The project has no separate policy pages; the repo and MIT licence are the source. Do not invent URLs. |
 
 Both `iconUrl` fields point at the repo's committed PNG through the release
-tag (`/v3.0.3/docs/assets/logo.png`), not `main`: a `main` URL moves under the
+tag (`/v3.0.4/docs/assets/logo.png`), not `main`: a `main` URL moves under the
 review and the icon would change without a commit. `tests/test_mcp_server.py`
 fails if either URL goes back to `main` or stops naming the packaged version.

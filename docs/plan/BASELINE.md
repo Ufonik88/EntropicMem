@@ -26,11 +26,26 @@ other three.
 
 | Environment | Command | Triple |
 |---|---|---|
-| **CI, `test` job, Python 3.12** (the figure of record) | `pytest -q tests/` | **3385 passed, 4 skipped, 2 xfailed** *(**projected** by the recorder's host-pin relation from the one measured CI-equivalent leg at the multi-writer benchmark stamp — the branch is local-only with no check-run yet, so the landing run's `test (3.12)` job log reads the figure and a later read pass replaces the projection)* |
+| **CI, `test` job, Python 3.12** (the figure of record) | `pytest -q tests/` | **3385 passed, 4 skipped, 2 xfailed** *(**projected** by the recorder's host-pin relation from the one measured CI-equivalent leg at the `v3.0.4` release-prep stamp — the branch has no check-run yet, so the landing run's `test (3.12)` job log reads the figure and a later read pass replaces the projection)* |
 | This box, bare (`.venv311`, no extras) | `pytest -q tests/` | **3290 passed, 20 skipped, 2 xfailed** |
 | This box, + the private digest list | `ENTROPICMEM_PRIVACY_DIGESTS_FILE=… pytest -q` | **3291 passed, 19 skipped, 2 xfailed** |
 | This box, CI-equivalent (`.venv` 3.12 + extras + digest) | `pytest -q tests/` | **3387 passed, 2 skipped, 2 xfailed** |
 | This box, Python 3.10 (`.venv310`, CI pins) | `pytest -q tests/` | **3387 passed, 2 skipped, 2 xfailed** |
+
+Read as at `7a2c3c5` (the `v3.0.4` release-prep, re-anchored at the suite-green
+tree: the `v3.0.3` tag's figures stamp named the local release-prep branch tip,
+and the squash merge that landed PR #28 replaced that history, so the three
+record guards fail at the tag on a commit no ref carries — `main` is already
+green, PR #31 having re-anchored the record at the landed tip. This stamp
+re-anchors the release at that green tree: the version moves to `3.0.4`, the
+install lines and both `iconUrl` pins move to the new tag, the CHANGELOG gains
+the `[3.0.4]` section, and the version test moves with the bump — no test
+added or removed). **No figure moved — the record re-anchors with the triples
+unchanged:** CI-equivalent **3387 / 2 / 2**, bare **3290 / 20 / 2**, digest
+**3291 / 19 / 2**, 3.10 **3387 / 2 / 2**; CI **3385 / 4 / 2**, **projected**
+by the host-pin relation — the branch has no check-run yet, so the landing
+run's `test (3.12)` leg reads it and a later read pass replaces the
+projection.
 
 Read as at `8de76a5` (the multi-writer contradiction benchmark, re-anchored at the
 squash merge that landed it — the merge touches `tests/`, so the ancestry rule
