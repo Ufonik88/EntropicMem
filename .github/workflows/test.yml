@@ -28,7 +28,11 @@ jobs:
       # instead of importorskip-ing (they were silently untested in CI before).
       # pyyaml: the Hermes host always ships it, and without it _backend cannot
       # read config.yaml, so the EM-102 config-precedence tests fail.
-      - run: pip install -q "pytest==9.0.3" "fastapi==0.143.0" "httpx==0.28.1" "cryptography==50.0.2" "pyyaml==6.0.3" "numpy>=1.24,<3"
+      # opentelemetry-api: fastapi 0.143.0 depends on it unpinned (>=1.44.0) for
+      # its built-in telemetry middleware, and the 1.46.0 release (2026-12-04)
+      # changed _logs.get_logger's signature, breaking 64 graph-server tests
+      # with a TypeError. Pinned to the release the suite had been exercising.
+      - run: pip install -q "pytest==9.0.3" "fastapi==0.143.0" "httpx==0.28.1" "cryptography==50.0.2" "pyyaml==6.0.3" "numpy>=1.24,<3" "opentelemetry-api==1.45.3"
       - run: pytest -q tests/
         env:
           # Private identifier denylist (SHA-256 digests). Never committed, not
@@ -76,7 +80,7 @@ jobs:
       - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
         with:
           python-version: '3.12'
-      - run: pip install -q "pytest==9.0.3" "fastapi==0.143.0" "httpx==0.28.1" "cryptography==50.0.2"
+      - run: pip install -q "pytest==9.0.3" "fastapi==0.143.0" "httpx==0.28.1" "cryptography==50.0.2" "opentelemetry-api==1.45.3"
       # The ci suite forces sentence_transformers/torch OFF (sys.meta_path
       # blocker + engine flag), so no ML deps are needed here.
       - run: PYTHONPATH="plugins/entropicmem/scripts" python3 -m evals run --suite ci --adapter v2 --compare evals/baselines/v2.8.0-ci.json
@@ -98,7 +102,7 @@ jobs:
       - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
         with:
           python-version: '3.12'
-      - run: pip install -q "pytest==9.0.3" "fastapi==0.143.0" "httpx==0.28.1" "cryptography==50.0.2"
+      - run: pip install -q "pytest==9.0.3" "fastapi==0.143.0" "httpx==0.28.1" "cryptography==50.0.2" "opentelemetry-api==1.45.3"
       - run: PYTHONPATH="plugins/entropicmem/scripts" python3 -m evals.perf --sizes 1000 --probes 20 --out-dir /tmp
       - name: Assert perf budget
         run: |
