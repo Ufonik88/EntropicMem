@@ -24,6 +24,11 @@ Defaults: home ``~/.entropicmem`` (``ENTROPICMEM_HOME``), with ``vault/``,
 ``memory.db`` and ``index.db`` inside it. The ``ENTROPICMEM_*`` path variables
 the engine already honors still win, and ``--memory-db`` / ``--vault`` /
 ``--index-db`` override everything.
+
+Error reporting is optional and off by default: set ``SENTRY_DSN`` (plus
+``SENTRY_ENVIRONMENT`` / ``SENTRY_RELEASE`` when needed) to send unhandled
+request and startup errors to Sentry through the stdlib reporter in
+:mod:`em.observability`. Tool arguments and results are never sent.
 """
 
 from __future__ import annotations
@@ -36,7 +41,7 @@ import sys
 from pathlib import Path
 from typing import Any, Dict, List, Mapping, Optional, Sequence, TextIO, Tuple
 
-from em import __version__
+from em import __version__, observability
 from em.provider.provider import EntropicMemProvider, ProviderHost
 
 logger = logging.getLogger("em.mcp")
@@ -252,6 +257,7 @@ class McpServer:
             raise
         except Exception as exc:  # noqa: BLE001 - one bad call must not kill the server
             logger.exception("MCP request %s failed", method)
+            observability.capture_exception(exc, method=method)
             return _error(request_id, INTERNAL_ERROR, f"Internal error ({type(exc).__name__})")
 
         if not has_id:
@@ -476,6 +482,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         return 130
     except Exception as exc:  # noqa: BLE001 - startup failure is a stderr line + exit
         logger.error("EntropicMem MCP server failed to start: %s", exc)
+        # The process is about to exit; a daemon thread would die unsent.
+        observability.capture_exception(exc, method="startup", blocking=True)
         return 1
     finally:
         if provider is not None:

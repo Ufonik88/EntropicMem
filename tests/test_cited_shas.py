@@ -133,6 +133,10 @@ ALLOWED_NON_RESOLVING: Dict[str, str] = {
     "44290312795": "GitHub Actions run id, not a commit: the re-arm-preparation landing's figures run",
     # The W45 coverage landing's figures read pass: main's own run at the merge tip.
     "45086186655": "GitHub Actions run id, not a commit: the W45 coverage landing's figures run on main",
+    # The Sentry-error-reporting branch's run: red on the two figures guards on the
+    # pre-stamp tree (the documented shape of a commit that touches tests/), and the
+    # 3.12 job log the current figures of record are read from (BASELINE.md).
+    "47999817265": "GitHub Actions run id, not a commit: the 2026-12-08 Sentry-error-reporting branch run whose 3.12 log the figures were read from",
     # The host-surface patch's CI run (the 3.0.1 figures read pass).
     "38775407380": "GitHub Actions run id, not a commit: the 2026-10-15 guard flap",
     # Same shape, same reason: EM-608's draft cites the 2026-10-18 warm-p95 flap's
