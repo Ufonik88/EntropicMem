@@ -82,3 +82,24 @@ python3 ~/.hermes/plugins/entropicmem/scripts/entropicmem.py --check-deps
 | Semantic re-rank | `sentence-transformers` |
 | DOT export | `graphviz` |
 | Graph server (`scripts/graph_server`, API + `/refresh`) | `fastapi`, `uvicorn` (`graph serve` itself is stdlib-only) |
+
+---
+
+## 7. Error Reporting (optional)
+
+The MCP server can report unhandled request and startup errors to Sentry. It is off until `SENTRY_DSN` is set, and the reporter is stdlib-only, so this adds no package to the install.
+
+```bash
+# keep this out of the vault and out of git; 0600 is enough
+cat >> ~/.config/entropicmem/sentry.env <<'ENVENTRY'
+SENTRY_DSN="https://<public-key>@<host>/<project-id>"
+SENTRY_ENVIRONMENT="production"
+# SENTRY_RELEASE="entropicmem@3.0.4"   # default: the package version
+ENVENTRY
+chmod 600 ~/.config/entropicmem/sentry.env
+```
+
+Source that file before `entropicmem-mcp`, or export the same variables in whatever starts the server. Verify it is live by triggering one error and checking that the project shows an issue within a minute.
+
+What is sent: exception type, message (truncated), stack, MCP method, release, environment, SDK version. What is not sent: tool arguments, tool results, environment values or the DSN. Delivery happens on a daemon thread with a 5-second timeout, so an unreachable Sentry never stalls or fails a tool call.
+

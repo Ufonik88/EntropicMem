@@ -4,6 +4,10 @@ All notable changes to EntropicMem are documented here. The format follows Keep 
 
 ## [Unreleased]
 
+### Added
+
+- **Optional Sentry error reporting for the MCP server, with no new dependency.** Setting `SENTRY_DSN` (plus optional `SENTRY_ENVIRONMENT` / `SENTRY_RELEASE`) now sends unhandled `tools/call`, other request-dispatch and startup exceptions to Sentry through `em/observability.py`, a stdlib Envelope-protocol client. It is off when the variable is unset, posts from a daemon thread with a 5-second timeout so an unreachable Sentry cannot stall a tool call, swallows every reporter failure, and sends no tool arguments, results, environment values or DSN. `SETUP.md` §7 documents the env file; `tests/test_em_observability.py` guards DSN parsing, the envelope shape, the no-leak path and both hooks without a network.
+
 ## [3.0.4] - 2026-12-04
 
 The `v3.0.3` tag's content plus the landings that reached `main` after it (the
