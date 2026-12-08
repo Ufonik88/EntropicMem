@@ -173,21 +173,21 @@ def test_mcp_dispatch_reports_without_leaking_arguments(
     assert event["exception"]["values"][0]["value"] == "dispatch failed"
 
 
-def test_startup_failure_reports(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Any
+def test_startup_failure_delivers_before_exit(
+    sentry_server: int, monkeypatch: pytest.MonkeyPatch, tmp_path: Any
 ) -> None:
-    calls: List[Tuple[BaseException, Dict[str, Any]]] = []
-
-    def fake_capture(exc: BaseException, **kwargs: Any) -> None:
-        calls.append((exc, kwargs))
+    port = sentry_server
+    monkeypatch.setenv("SENTRY_DSN", "http://public@127.0.0.1:%d/42" % port)
 
     def broken_build(*args: Any, **kwargs: Any) -> Any:
         raise RuntimeError("store unreadable")
 
-    monkeypatch.setattr(observability, "capture_exception", fake_capture)
     monkeypatch.setattr(mcp_server, "build_provider", broken_build)
 
     assert mcp_server.main(["--home", str(tmp_path)]) == 1
-    assert len(calls) == 1
-    assert isinstance(calls[0][0], RuntimeError)
-    assert calls[0][1] == {"method": "startup"}
+    # blocking=True must deliver before main() returns; no sleep in this test.
+    assert _Recorder.event.is_set(), "startup envelope did not arrive before exit"
+    _, body = _Recorder.received[0]
+    event = _envelope_event(body)
+    assert event["transaction"] == "startup"
+    assert event["exception"]["values"][0]["value"] == "store unreadable"

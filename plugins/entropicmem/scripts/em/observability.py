@@ -43,8 +43,14 @@ from em import __version__
 logger = logging.getLogger("em.observability")
 
 #: Long enough for a slow link, short enough that a dead host cannot pile
-#: threads up for minutes. Each report is one thread, so this bounds one.
+#: threads up for minutes. Each request-time report is one thread, so this
+#: bounds one.
 _TIMEOUT_SECONDS = 5.0
+
+#: Startup uses the blocking path: the process is about to exit, so a daemon
+#: thread would be killed before the POST. Keep the wait shorter than the
+#: request-time timeout; a dead Sentry must not hang a clean exit.
+_STARTUP_TIMEOUT_SECONDS = 3.0
 
 #: Sentry truncates longer exception values anyway; keeping the cut here means
 #: one huge vault path or note line cannot bloat the envelope.
@@ -169,7 +175,7 @@ def _envelope(event: Mapping[str, Any]) -> bytes:
     return ("%s\n%s\n" % (header, item)).encode("utf-8") + payload
 
 
-def _post(url: str, body: bytes) -> None:
+def _post(url: str, body: bytes, timeout: float) -> None:
     request = urllib.request.Request(
         url,
         data=body,
@@ -180,18 +186,24 @@ def _post(url: str, body: bytes) -> None:
         },
     )
     try:
-        with urllib.request.urlopen(request, timeout=_TIMEOUT_SECONDS) as response:
+        with urllib.request.urlopen(request, timeout=timeout) as response:
             response.read(1)
     except Exception:  # noqa: BLE001 - reporting must never surface an error
         logger.debug("Sentry report not delivered", exc_info=True)
 
 
-def capture_exception(exc: BaseException, *, method: Optional[str] = None) -> None:
-    """Report *exc* to Sentry when configured. Never raises, never blocks.
+def capture_exception(
+    exc: BaseException, *, method: Optional[str] = None, blocking: bool = False
+) -> None:
+    """Report *exc* to Sentry when configured. Never raises, never blocks by default.
 
     The event is built on the calling thread (cheap, keeps the traceback
-    intact) and posted from a daemon thread, so a slow or dead Sentry cannot
-    stall the MCP request that is handling the error.
+    intact) and, by default, posted from a daemon thread, so a slow or dead
+    Sentry cannot stall the MCP request that is handling the error.
+
+    ``blocking=True`` posts on the calling thread instead, with a shorter
+    timeout. Use it when the process is about to exit (startup failures):
+    a daemon thread would be killed by the interpreter before it delivered.
     """
     config = _config()
     if config is None:
@@ -201,9 +213,12 @@ def capture_exception(exc: BaseException, *, method: Optional[str] = None) -> No
     except Exception:  # noqa: BLE001 - a broken event must not break the server
         logger.debug("Sentry event could not be built", exc_info=True)
         return
+    if blocking:
+        _post(config.url, body, _STARTUP_TIMEOUT_SECONDS)
+        return
     threading.Thread(
         target=_post,
-        args=(config.url, body),
+        args=(config.url, body, _TIMEOUT_SECONDS),
         name="em-sentry-report",
         daemon=True,
     ).start()

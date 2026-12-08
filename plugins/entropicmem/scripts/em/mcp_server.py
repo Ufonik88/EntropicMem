@@ -482,7 +482,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         return 130
     except Exception as exc:  # noqa: BLE001 - startup failure is a stderr line + exit
         logger.error("EntropicMem MCP server failed to start: %s", exc)
-        observability.capture_exception(exc, method="startup")
+        # The process is about to exit; a daemon thread would die unsent.
+        observability.capture_exception(exc, method="startup", blocking=True)
         return 1
     finally:
         if provider is not None:
