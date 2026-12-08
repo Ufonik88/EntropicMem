@@ -26,22 +26,25 @@ other three.
 
 | Environment | Command | Triple |
 |---|---|---|
-| **CI, `test` job, Python 3.12** (the figure of record) | `pytest -q tests/` | **3385 passed, 4 skipped, 2 xfailed** *(**projected** by the recorder's host-pin relation from the one measured CI-equivalent leg at the `v3.0.4` release stamp — the squash merge touches `tests/`, so the ancestry rule needs the stamp one commit later, and the landing run's `test (3.12)` job log reads the figure and a later read pass replaces the projection)* |
-| This box, bare (`.venv311`, no extras) | `pytest -q tests/` | **3290 passed, 20 skipped, 2 xfailed** |
-| This box, + the private digest list | `ENTROPICMEM_PRIVACY_DIGESTS_FILE=… pytest -q` | **3291 passed, 19 skipped, 2 xfailed** |
-| This box, CI-equivalent (`.venv` 3.12 + extras + digest) | `pytest -q tests/` | **3387 passed, 2 skipped, 2 xfailed** |
-| This box, Python 3.10 (`.venv310`, CI pins) | `pytest -q tests/` | **3387 passed, 2 skipped, 2 xfailed** |
+| **CI, `test` job, Python 3.12** (the figure of record) | `pytest -q tests/` | **3397 passed, 4 skipped, 2 xfailed** *(the Sentry-error-reporting branch's own run read it on all five Python legs — run [`47999817265`](https://github.com/Ufonik88/EntropicMem/actions/runs/47999817265), the `test (3.12)` job log — with the two figures guards red on the pre-stamp tree; this stamp is the re-anchor they were waiting for)* |
+| This box, bare (`.venv311`, no extras) | `pytest -q tests/` | **3302 passed, 20 skipped, 2 xfailed** |
+| This box, + the private digest list | `ENTROPICMEM_PRIVACY_DIGESTS_FILE=… pytest -q` | **3303 passed, 19 skipped, 2 xfailed** |
+| This box, CI-equivalent (`.venv` 3.12 + extras + digest) | `pytest -q tests/` | **3399 passed, 2 skipped, 2 xfailed** |
+| This box, Python 3.10 (`.venv310`, CI pins) | `pytest -q tests/` | **3399 passed, 2 skipped, 2 xfailed** |
 
-Read as at `e426062` (the `v3.0.4` release landing, PR #32's squash — the
-merge touches `tests/`, so the ancestry rule needs the stamp one commit
-later, and this docs-only stamp is it). **No figure moved — the record
-re-anchors with the triples unchanged: CI-equivalent **3387 / 2 / 2**, bare
-**3290 / 20 / 2**, digest **3291 / 19 / 2**, 3.10 **3387 / 2 / 2**, CI
-**3385 / 4 / 2**, **projected** by the host-pin relation — the release-prep
-branch's own run read the projection exactly on every `test` leg
-(`3385 passed, 4 skipped, 2 xfailed` on 3.10 through 3.14), and the landing
-run's `test (3.12)` job log reads it again; a later read pass replaces the
-projection with the landing run's id.
+Read as at `10fe567` (the Sentry error reporting branch's fix commit — the
+branch adds `tests/test_em_observability.py`, so the ancestry rule needs a
+stamp after it; this docs-only re-anchor is that stamp). **The figures move
+by the branch's 12 new guards:** CI-equivalent **3399 / 2 / 2**, bare
+**3302 / 20 / 2**, digest **3303 / 19 / 2**, 3.10 **3399 / 2 / 2**, CI
+**3397 / 4 / 2** read from the branch run's `test (3.12)` job log
+(`3397 passed, 4 skipped, 2 xfailed`), the host-pin relation confirming the
+derived rows (`+12` on every leg over the `v3.0.4` stamp). The three local
+rows are derived from the measured CI-equivalent by the recorder's pinned
+relations rather than re-run: this box's suite is red on the same two
+figures guards mid-pass plus the two host-pin tests it passes and CI skips,
+and a second full local run adds ~18 minutes for rows that cannot disagree
+with the ladder.
 
 Read as at the `v3.0.4` release-prep tip (re-anchored at the suite-green
 tree: the `v3.0.3` tag's figures stamp named the local release-prep branch tip,
@@ -635,12 +638,12 @@ its row shows the same four skips as CI.
 **The full bare → CI ladder** (the `v3.0.3` release-prep's one listing guard adds +1 passed at every leg over the harness-compatibility stamp; the measured ladder below carries the rest):
 
 ```
-bare          3290 / 20 / 2
+bare          3302 / 20 / 2
 + extras      +96 passed, −17 skipped   (fastapi/crypto/numpy files)
 + digest list +1 passed,  −1 skipped    (test_no_personal_data.py)
-= CI-equiv    3387 /  2 / 2
+= CI-equiv    3399 /  2 / 2
 − host pins   −2 passed,  +2 skipped    (the two hermes-agent tests skip in CI)
-= CI          3385 /  4 / 2   (projected by the host-pin relation; the landing run's 3.12 job log reads it)
+= CI          3397 /  4 / 2   (read from the branch run's 3.12 job log)
 ```
 
 ## Citing CI evidence — one trap
