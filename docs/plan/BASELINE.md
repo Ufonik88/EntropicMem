@@ -32,7 +32,7 @@ other three.
 | This box, CI-equivalent (`.venv` 3.12 + extras + digest) | `pytest -q tests/` | **3399 passed, 2 skipped, 2 xfailed** |
 | This box, Python 3.10 (`.venv310`, CI pins) | `pytest -q tests/` | **3399 passed, 2 skipped, 2 xfailed** |
 
-Read as at `781c453` (the Sentry error reporting branch's fix commit — the
+Read as at `92318b8` (the Sentry error reporting branch's fix commit — the
 branch adds `tests/test_em_observability.py`, so the ancestry rule needs a
 stamp after it; this docs-only re-anchor is that stamp). **The figures move
 by the branch's 12 new guards:** CI-equivalent **3399 / 2 / 2**, bare
