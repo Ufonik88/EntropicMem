@@ -91,7 +91,7 @@ The agent fetches the repo, installs the skill and plugin, bootstraps the vault,
 ### Option C: `pip install` from the release wheel (engine + provider in one distribution)
 
 ```bash
-pip install https://github.com/Ufonik88/EntropicMem/releases/download/v3.0.4/entropicmem-3.0.4-py3-none-any.whl
+pip install https://github.com/Ufonik88/EntropicMem/releases/download/v3.0.5/entropicmem-3.0.5-py3-none-any.whl
 ```
 
 The wheel and the sdist are attached to every release by
@@ -124,6 +124,24 @@ MausBot — and Hermes uses EntropicMem natively as its memory provider.
 Copy-paste configs for each, plus the honest status for OpenAI dots (which
 reaches local tools only through delegated Codex tasks):
 [docs/HARNESSES.md](docs/HARNESSES.md).
+
+### Orca ADE
+
+Orca installs EntropicMem as a plugin and adds `entropicmem` to the agents it
+launches. `uv` is the one prerequisite; the package is not on PyPI, so the
+plugin runs it with `uvx` from this repository:
+
+```bash
+brew install uv        # macOS; see uv's install page for Linux and Windows
+```
+
+**Settings → Plugins → Add plugin → From Git URL** → paste
+`https://github.com/Ufonik88/EntropicMem` → install and enable, then turn the
+server on under **Settings → MCP servers → From plugins**. The first launch
+builds the package once;
+`uvx --from "git+https://github.com/Ufonik88/EntropicMem@v3.0.5" entropicmem-mcp --version`
+pre-warms it. Full notes, the store location and the manual fallback:
+[docs/ORCA.md](docs/ORCA.md).
 
 ## Quickstart
 
@@ -291,9 +309,9 @@ OpenBot connects over a local MCP stdio server that exposes the same nine
 `entropicmem_*` tools. Nothing leaves the computer, and no key is needed:
 
 ```bash
-pipx install https://github.com/Ufonik88/EntropicMem/releases/download/v3.0.4/entropicmem-3.0.4-py3-none-any.whl
+pipx install https://github.com/Ufonik88/EntropicMem/releases/download/v3.0.5/entropicmem-3.0.5-py3-none-any.whl
 # or, with git on the machine:
-pipx install "git+https://github.com/Ufonik88/EntropicMem@v3.0.4"
+pipx install "git+https://github.com/Ufonik88/EntropicMem@v3.0.5"
 ```
 
 Then, in OpenBot: **Settings → MCP servers → Connect to a custom MCP**. Name it
@@ -359,6 +377,7 @@ These are pinned by strict `xfail` tests in `tests/regressions/test_findings_v27
 | [MASTER_TODO.md](MASTER_TODO.md) | **Start here** (agents and humans): where the project is, what is in flight, what is next, the gates, and the document-control rule |
 | [docs/MARKETPLACE.md](docs/MARKETPLACE.md) | The Hermes Marketplace entry: the pin-is-the-release rule, the owner-gated release procedure, catalog PR mechanics, and the pitfalls |
 | [docs/OPENBOT.md](docs/OPENBOT.md) | OpenBot: the local MCP server, its nine tools, custom-MCP setup, and the marketplace listing submission |
+| [docs/ORCA.md](docs/ORCA.md) | Orca ADE: installing the Git-URL plugin, the uv prerequisite, the shared store, updates and the manual fallback |
 | [docs/plan/REMAINING_PLAN.md](docs/plan/REMAINING_PLAN.md) | **Project status** (§2 state, §11 how to pick it up), what is left of the v3 plan, and the rules for doing it in small chunks |
 | [docs/plan/NEXT_CHUNK.md](docs/plan/NEXT_CHUNK.md) | The single next development chunk, planned one ahead (Part A is the chunk that just landed) |
 | [docs/BACKFILL_PROCEDURE.md](docs/BACKFILL_PROCEDURE.md) | Opt-in shared-store backfill for multi-profile sync |

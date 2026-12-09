@@ -1,0 +1,33 @@
+{
+  "$schema": "https://raw.githubusercontent.com/stablyai/orca/main/docs/schemas/plugins/orca-plugin.v2.schema.json",
+  "manifestVersion": 2,
+  "execution": "declarative",
+  "id": "entropicmem",
+  "name": "EntropicMem",
+  "version": "3.0.5",
+  "description": "Local long-term memory for every agent Orca launches: nine entropicmem_* tools over MCP, SQLite search and a Markdown vault, no network calls. One-time prerequisite: uv (brew install uv); the first launch builds the server from this repository.",
+  "author": {
+    "name": "Ufonik",
+    "url": "https://github.com/Ufonik88"
+  },
+  "repository": "https://github.com/Ufonik88/EntropicMem",
+  "homepage": "https://github.com/Ufonik88/EntropicMem",
+  "license": "MIT",
+  "icon": "docs/assets/orca-icon.png",
+  "engines": {
+    "orca": ">=1.4.276"
+  },
+  "contributes": {
+    "mcpServers": [
+      {
+        "name": "entropicmem",
+        "command": "uvx",
+        "args": [
+          "--from",
+          "git+https://github.com/Ufonik88/EntropicMem@v3.0.5",
+          "entropicmem-mcp"
+        ]
+      }
+    ]
+  }
+}

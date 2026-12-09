@@ -137,6 +137,9 @@ ALLOWED_NON_RESOLVING: Dict[str, str] = {
     # pre-stamp tree (the documented shape of a commit that touches tests/), and the
     # 3.12 job log the current figures of record are read from (BASELINE.md).
     "47999817265": "GitHub Actions run id, not a commit: the 2026-12-08 Sentry-error-reporting branch run whose 3.12 log the figures were read from",
+    # The Orca-plugin branch's run: the 3.12 job log the current figures of
+    # record are read from (BASELINE.md).
+    "48382553280": "GitHub Actions run id, not a commit: the 2026-12-09 Orca-plugin branch run whose 3.12 log the figures were read from",
     # The host-surface patch's CI run (the 3.0.1 figures read pass).
     "38775407380": "GitHub Actions run id, not a commit: the 2026-10-15 guard flap",
     # Same shape, same reason: EM-608's draft cites the 2026-10-18 warm-p95 flap's

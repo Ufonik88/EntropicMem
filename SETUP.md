@@ -94,7 +94,7 @@ The MCP server can report unhandled request and startup errors to Sentry. It is 
 cat >> ~/.config/entropicmem/sentry.env <<'ENVENTRY'
 SENTRY_DSN="https://<public-key>@<host>/<project-id>"
 SENTRY_ENVIRONMENT="production"
-# SENTRY_RELEASE="entropicmem@3.0.4"   # default: the package version
+# SENTRY_RELEASE="entropicmem@3.0.5"   # default: the package version
 ENVENTRY
 chmod 600 ~/.config/entropicmem/sentry.env
 ```
