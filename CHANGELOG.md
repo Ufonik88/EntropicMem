@@ -4,6 +4,15 @@ All notable changes to EntropicMem are documented here. The format follows Keep 
 
 ## [Unreleased]
 
+## [3.0.5] - 2026-12-09
+
+The release that makes EntropicMem installable in Orca ADE from a Git URL. The
+tag carries `orca-plugin.json` at the repository root, so Orca's plugin
+installer finds a manifest instead of failing on a missing one, and the plugin
+contributes the existing `entropicmem-mcp` stdio server to the agents Orca
+launches. No engine line changed; the engine, the vault format and the store
+are the same as 3.0.4. CI reads **3402 / 4 / 2** on the landed tree.
+
 ### Added
 
 - **Orca ADE plugin: the repository now installs from Orca's Git URL field.** `orca-plugin.json` at the root declares one declarative MCP server, `uvx --from git+https://github.com/Ufonik88/EntropicMem@v3.0.5 entropicmem-mcp`, so the agents Orca launches get the same nine tools the OpenBot bridge exposes. The manifest, the 256×256 icon, the release-tag pin, the README section and `docs/ORCA.md` are guarded by four stdlib-only tests (`tests/unit/test_orca_plugin.py`). The plugin needs `uv` once because the package is not on PyPI, and the first launch builds the server from this repository. The version moves to 3.0.5 so the tag that carries the manifest is newer than `v3.0.4`; no engine line changed. The four manifest guards and the docs-link case `docs/ORCA.md` adds move CI to **3402 / 4 / 2**, read from the branch's own run.

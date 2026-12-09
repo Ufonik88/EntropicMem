@@ -32,18 +32,18 @@ other three.
 | This box, CI-equivalent (`.venv` 3.12 + extras + digest) | `pytest -q tests/` | **3404 passed, 2 skipped, 2 xfailed** |
 | This box, Python 3.10 (`.venv310`, CI pins) | `pytest -q tests/` | **3404 passed, 2 skipped, 2 xfailed** |
 
-Read as at `32f149c` (the Orca-plugin branch's run-id allowlist commit — the
-last commit on the branch to touch the suite surface: it follows the plugin's
-four stdlib guards and the docs-link case `docs/ORCA.md` adds, so the ancestry
-rule needs a docs-only stamp after it, and this is that stamp). **The figures
-move by the branch's 5 new guards:** CI-equivalent **3404 / 2 / 2**, bare
-**3307 / 20 / 2**, digest **3308 / 19 / 2**, 3.10 **3404 / 2 / 2**, CI
-**3402 / 4 / 2** read from the branch run's `test (3.12)` job log
-(`3402 passed, 4 skipped, 2 xfailed`), the host-pin relation confirming the
-derived rows. The first pass projected CI one pass low by counting only the
-four manifest guards and missing the docs-link case; the branch's own run
-caught it, which is what the read-back exists for. The three local rows are
-derived from the
+Read as at `1b564f1` (the squash merge that landed the Orca plugin as PR #36 —
+the merge touches `tests/` through the plugin's guards and the run-id
+allowlist, so the ancestry rule needs the docs-only stamp one commit later,
+and this is that stamp; the branch commits it replaced are cited by the
+landing record only as the squash). **The figures move by the branch's 5 new
+guards:** CI-equivalent **3404 / 2 / 2**, bare **3307 / 20 / 2**, digest
+**3308 / 19 / 2**, 3.10 **3404 / 2 / 2**, CI **3402 / 4 / 2** read from the
+branch run's `test (3.12)` job log (`3402 passed, 4 skipped, 2 xfailed`), the
+host-pin relation confirming the derived rows. The first stamp projected CI
+one pass low by counting only the four manifest guards and missing the
+docs-link case `docs/ORCA.md` adds; the branch's own run caught it, which is
+what the read-back exists for. The three local rows are derived from the
 recorded CI-equivalent by the recorder's pinned relations rather than re-run:
 this box's suite is red on the figures guards mid-stamp plus the two
 host-pin tests it passes and CI skips, and a second full local run adds

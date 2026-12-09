@@ -1,5 +1,21 @@
 # EntropicMem: next steps (one chunk at a time)
 
+> **2026-12-09: the Orca ADE plugin — LANDED on `main` as PR #36 (squash
+> `1b564f1`), its figures record re-anchored one commit later by the docs-only
+> stamp, and `v3.0.5` is the release that carries it.** Pasting the repository
+> URL into Orca's **Settings → Plugins → Add plugin → From Git URL** failed
+> with "No readable orca-plugin.json was found": Orca reads only a root
+> manifest, and the Hermes `plugin.yaml` under `plugins/entropicmem` is a
+> different host format. The repo now ships `orca-plugin.json` at the root
+> declaring one declarative MCP server (`uvx --from` the `v3.0.5` tag), so the
+> agents Orca launches get the nine `entropicmem_*` tools over stdio, plus
+> `docs/ORCA.md`, the `uv` prerequisite, the version bump and four stdlib
+> guards. The manifest was validated against Orca's published schema and its
+> tag-resolution behaviour read from Orca's own source. The figures are not
+> restated here: [`BASELINE.md`](BASELINE.md) is the one record. The next chunk
+> below is unchanged; the owner-gated items (PyPI, the v3 cutover) still need
+> the owner.
+
 > **2026-12-04: the `v3.0.4` release-prep — LANDED on `main` as PR #32 (squash
 > `e426062`), its figures record re-anchored one commit later by PR #33 (squash
 > `f406ef4` — the merge touches `tests/`, so the ancestry rule needs the
