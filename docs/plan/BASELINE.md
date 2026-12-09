@@ -26,24 +26,28 @@ other three.
 
 | Environment | Command | Triple |
 |---|---|---|
-| **CI, `test` job, Python 3.12** (the figure of record) | `pytest -q tests/` | **3401 passed, 4 skipped, 2 xfailed** *(projected at this Orca-plugin stamp by the host-pin relation; the landing run's `test (3.12)` job log reads it back)* |
-| This box, bare (`.venv311`, no extras) | `pytest -q tests/` | **3306 passed, 20 skipped, 2 xfailed** |
-| This box, + the private digest list | `ENTROPICMEM_PRIVACY_DIGESTS_FILE=… pytest -q` | **3307 passed, 19 skipped, 2 xfailed** |
-| This box, CI-equivalent (`.venv` 3.12 + extras + digest) | `pytest -q tests/` | **3403 passed, 2 skipped, 2 xfailed** |
-| This box, Python 3.10 (`.venv310`, CI pins) | `pytest -q tests/` | **3403 passed, 2 skipped, 2 xfailed** |
+| **CI, `test` job, Python 3.12** (the figure of record) | `pytest -q tests/` | **3402 passed, 4 skipped, 2 xfailed** *(read from the Orca-plugin branch's own run on all five Python legs — run [`48382553280`](https://github.com/Ufonik88/EntropicMem/actions/runs/48382553280), the `test (3.12)` job log)* |
+| This box, bare (`.venv311`, no extras) | `pytest -q tests/` | **3307 passed, 20 skipped, 2 xfailed** |
+| This box, + the private digest list | `ENTROPICMEM_PRIVACY_DIGESTS_FILE=… pytest -q` | **3308 passed, 19 skipped, 2 xfailed** |
+| This box, CI-equivalent (`.venv` 3.12 + extras + digest) | `pytest -q tests/` | **3404 passed, 2 skipped, 2 xfailed** |
+| This box, Python 3.10 (`.venv310`, CI pins) | `pytest -q tests/` | **3404 passed, 2 skipped, 2 xfailed** |
 
-Read as at `cabc59e` (the Orca-plugin branch tip — the branch adds
-`tests/unit/test_orca_plugin.py`, four stdlib guards over the root manifest,
-the tag pin and the icon, so the ancestry rule needs a stamp after it; this
-docs-only stamp is that stamp). **The figures move by the branch's 4 new
-guards:** CI-equivalent **3403 / 2 / 2**, bare **3306 / 20 / 2**, digest
-**3307 / 19 / 2**, 3.10 **3403 / 2 / 2**, CI **3401 / 4 / 2** **projected**
-by the host-pin relation — the branch has no run of its own yet, so the
-landing run reads it back. The three local rows are derived from the recorded
-CI-equivalent by the recorder's pinned relations rather than re-run: this
-box's suite is red on the figures guards mid-stamp plus the two host-pin
-tests it passes and CI skips, and a second full local run adds ~18 minutes
-for rows that cannot disagree with the ladder.
+Read as at `32f149c` (the Orca-plugin branch's run-id allowlist commit — the
+last commit on the branch to touch the suite surface: it follows the plugin's
+four stdlib guards and the docs-link case `docs/ORCA.md` adds, so the ancestry
+rule needs a docs-only stamp after it, and this is that stamp). **The figures
+move by the branch's 5 new guards:** CI-equivalent **3404 / 2 / 2**, bare
+**3307 / 20 / 2**, digest **3308 / 19 / 2**, 3.10 **3404 / 2 / 2**, CI
+**3402 / 4 / 2** read from the branch run's `test (3.12)` job log
+(`3402 passed, 4 skipped, 2 xfailed`), the host-pin relation confirming the
+derived rows. The first pass projected CI one pass low by counting only the
+four manifest guards and missing the docs-link case; the branch's own run
+caught it, which is what the read-back exists for. The three local rows are
+derived from the
+recorded CI-equivalent by the recorder's pinned relations rather than re-run:
+this box's suite is red on the figures guards mid-stamp plus the two
+host-pin tests it passes and CI skips, and a second full local run adds
+~18 minutes for rows that cannot disagree with the ladder.
 
 Read as at the `v3.0.4` release-prep tip (re-anchored at the suite-green
 tree: the `v3.0.3` tag's figures stamp named the local release-prep branch tip,
@@ -637,12 +641,12 @@ its row shows the same four skips as CI.
 **The full bare → CI ladder** (the `v3.0.3` release-prep's one listing guard adds +1 passed at every leg over the harness-compatibility stamp; the measured ladder below carries the rest):
 
 ```
-bare          3306 / 20 / 2
+bare          3307 / 20 / 2
 + extras      +96 passed, −17 skipped   (fastapi/crypto/numpy files)
 + digest list +1 passed,  −1 skipped    (test_no_personal_data.py)
-= CI-equiv    3403 /  2 / 2
+= CI-equiv    3404 /  2 / 2
 − host pins   −2 passed,  +2 skipped    (the two hermes-agent tests skip in CI)
-= CI          3401 /  4 / 2   (projected; the landing run reads it back)
+= CI          3402 /  4 / 2   (read from the branch run's 3.12 job log)
 ```
 
 ## Citing CI evidence — one trap
