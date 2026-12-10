@@ -26,8 +26,6 @@ from __future__ import annotations
 import json
 import logging
 import os
-import stat
-import tempfile
 import threading
 import time
 from abc import ABC, abstractmethod
@@ -37,6 +35,7 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from ..config import Config, config_schema_fields, load_config, validate_values
 from ..policy.scopes import ScopeContext
+from ..util.atomic import atomic_write
 from ..vault.schedule import enqueue_projection, modes_for
 from .hooks import HOOK_BUDGETS, fail_soft
 from .identity import ConfigSignatureCache, default_signature
@@ -431,18 +430,10 @@ class EntropicMemProvider(ToolHandlers):
 
         # One private temp per call: concurrent savers cannot share a path (and
         # so cannot tear each other's dump), and a failed write leaves nothing.
-        fd, tmp_name = tempfile.mkstemp(dir=str(home), prefix=".config.yaml.", suffix=".tmp")
-        tmp = Path(tmp_name)
-        try:
-            with os.fdopen(fd, "w", encoding="utf-8") as f:
-                yaml.safe_dump(existing, f, default_flow_style=False, sort_keys=False)
-            if config_path.exists():
-                # mkstemp creates 0600; keep whatever mode the file already had.
-                os.chmod(tmp, stat.S_IMODE(config_path.stat().st_mode))
-            tmp.replace(config_path)
-        except BaseException:
-            tmp.unlink(missing_ok=True)
-            raise
+        atomic_write(
+            config_path,
+            yaml.safe_dump(existing, default_flow_style=False, sort_keys=False),
+        )
 
     def _load_typed_config(self) -> None:
         """EM-407: load Appendix A's typed config from §3.8's read order.
@@ -2143,9 +2134,9 @@ class EntropicMemProvider(ToolHandlers):
             return
         self._state.turn_index_session = session_id
         try:
-            import sqlite3
+            from ..store.db import open_db
 
-            conn = sqlite3.connect(f"file:{self._memory_db}?mode=ro", uri=True)
+            conn = open_db(self._memory_db, readonly=True)
             try:
                 row = conn.execute(
                     "SELECT value FROM meta WHERE key=?", (f"turn_index:{session_id}",)
@@ -2243,9 +2234,9 @@ class EntropicMemProvider(ToolHandlers):
         if not Path(self._memory_db).is_file():
             return
         try:
-            import sqlite3
+            from ..store.db import open_db
 
-            conn = sqlite3.connect(f"file:{self._memory_db}?mode=ro", uri=True)
+            conn = open_db(self._memory_db, readonly=True)
             try:
                 row = conn.execute(
                     "SELECT value FROM meta WHERE key=?", (f"window:{session_id}",)

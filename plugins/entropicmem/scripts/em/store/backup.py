@@ -62,6 +62,7 @@ from pathlib import Path
 from typing import Any, Optional
 
 from ..clock import parse_iso, to_iso, utc_now
+from .db import open_db
 from .locking import FileLock
 
 #: Written manifest format. ``2`` = a directory snapshot with a ``files`` list.
@@ -198,9 +199,7 @@ def _chmod(path: Path, mode: int) -> None:
 
 
 def _open_ro(path: Path) -> sqlite3.Connection:
-    conn = sqlite3.connect(Path(path).resolve().as_uri() + "?mode=ro", uri=True)
-    conn.row_factory = sqlite3.Row
-    return conn
+    return open_db(path, readonly=True)
 
 
 def _inspect(conn: sqlite3.Connection) -> tuple[list[str], int, dict[str, int], Optional[dict[str, Any]]]:

@@ -16,6 +16,7 @@ from datetime import date, datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
+from em.util.atomic import atomic_write
 from em.util.fsperm import chmod_posix
 from em.vault.frontmatter import (
     dump_frontmatter,
@@ -713,9 +714,7 @@ class CoreMemory:
         hist.mkdir(exist_ok=True)
         stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%f")
         (hist / f"{file_path.name}.{stamp}").write_text(content, encoding="utf-8")
-        tmp = file_path.with_suffix(file_path.suffix + ".tmp")
-        tmp.write_text(updated, encoding="utf-8")
-        os.replace(tmp, file_path)
+        atomic_write(file_path, updated)
         return True
 
     def injection_block(self, persona_only: bool = False) -> str:

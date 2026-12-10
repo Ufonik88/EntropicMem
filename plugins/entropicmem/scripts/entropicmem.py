@@ -37,6 +37,7 @@ import tempfile
 import time
 from datetime import date
 from pathlib import Path, PurePosixPath
+from typing import Any
 
 # ── path setup (support both repo-root and ~/.hermes/plugins/entropicmem/scripts/) ──
 _SCRIPT_DIR = Path(__file__).resolve().parent
@@ -2182,23 +2183,18 @@ def cmd_pending(args) -> int:
 
 def _ro_connect(path: Path) -> sqlite3.Connection:
     """A read-only connection: a missing file raises instead of being created."""
-    return sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True)
+    return open_db(path, readonly=True)
 
 
-def cmd_doctor(args) -> int:
-    """Read-only health report (chunk 52): store, config, vault, index.
+#: One doctor line: (status, check name, detail).
+_DoctorCheck = tuple[str, str, str]
 
-    ASCII PASS/WARN/FAIL lines and exit 1 when anything FAILED. Never writes:
-    the store opens read-only (a missing store is a WARN, not a creation), the
-    vault and the index are probed through their own read-only paths.
-    """
-    from em.config import load_config
+
+def _doctor_store(db_path: Path) -> list[_DoctorCheck]:
     from em.facade.select import store_kind
 
-    checks: list[tuple[str, str, str]] = []
-
+    checks: list[_DoctorCheck] = []
     # The store.
-    db_path = _memory_db_path()
     if not db_path.is_file():
         checks.append(("WARN", "store", f"no store at {db_path} (created on first use)"))
     else:
@@ -2217,7 +2213,12 @@ def cmd_doctor(args) -> int:
             checks.append((status, "store", detail))
         except Exception as exc:  # a store this build cannot open is a FAIL
             checks.append(("FAIL", "store", f"{db_path}: {type(exc).__name__}: {exc}"))
+    return checks
 
+def _doctor_config() -> tuple[list[_DoctorCheck], Any]:
+    from em.config import load_config
+
+    checks: list[_DoctorCheck] = []
     # The config: whatever the host's config file says, loaded and judged.
     loaded = None
     try:
@@ -2278,15 +2279,20 @@ def cmd_doctor(args) -> int:
             checks.append(("PASS", "config", detail))
     except Exception as exc:
         checks.append(("WARN", "config", f"could not evaluate: {type(exc).__name__}: {exc}"))
+    return checks, loaded
 
+def _doctor_vault(vault_path: Path) -> list[_DoctorCheck]:
+    checks: list[_DoctorCheck] = []
     # The vault.
-    vault_path, index_path = _resolve_env()
     if not vault_path.is_dir():
         checks.append(("WARN", "vault", f"no vault at {vault_path}"))
     else:
         notes = sum(1 for _ in vault_path.rglob("*.md"))
         checks.append(("PASS", "vault", f"{vault_path}, {notes} note(s)"))
+    return checks
 
+def _doctor_index(index_path: Path) -> list[_DoctorCheck]:
+    checks: list[_DoctorCheck] = []
     # The index.
     if not Path(index_path).is_file():
         checks.append(("WARN", "index", f"no index at {index_path} (built on first search)"))
@@ -2313,7 +2319,10 @@ def cmd_doctor(args) -> int:
                 ))
         except Exception as exc:
             checks.append(("FAIL", "index", f"{index_path}: {type(exc).__name__}: {exc}"))
+    return checks
 
+def _doctor_plugin_trees() -> list[_DoctorCheck]:
+    checks: list[_DoctorCheck] = []
     # Duplicate plugin trees: every installed copy of entropicmem under the
     # hermes home's plugin paths, with its version. More than one tree — or
     # versions that disagree with the running build — is how a process ends
@@ -2353,7 +2362,10 @@ def cmd_doctor(args) -> int:
             ))
     except Exception as exc:
         checks.append(("WARN", "plugin trees", f"could not scan: {type(exc).__name__}: {exc}"))
+    return checks
 
+def _doctor_embeddings(db_path: Path, loaded: Any) -> list[_DoctorCheck]:
+    checks: list[_DoctorCheck] = []
     # The embeddings readiness (the re-armed P0c's precondition; read-only —
     # nothing here enables, installs, embeds or writes). Three facts, each
     # measured the way the serving path would measure it: the backend the
@@ -2420,6 +2432,25 @@ def cmd_doctor(args) -> int:
             checks.append(("WARN", "embeddings", detail))
     except Exception as exc:
         checks.append(("WARN", "embeddings", f"could not evaluate: {type(exc).__name__}: {exc}"))
+    return checks
+
+def cmd_doctor(args) -> int:
+    """Read-only health report (chunk 52): store, config, vault, index.
+
+    ASCII PASS/WARN/FAIL lines and exit 1 when anything FAILED. Never writes:
+    the store opens read-only (a missing store is a WARN, not a creation), the
+    vault and the index are probed through their own read-only paths.
+    """
+    checks: list[_DoctorCheck] = []
+    db_path = _memory_db_path()
+    vault_path, index_path = _resolve_env()
+    checks += _doctor_store(db_path)
+    config_checks, loaded = _doctor_config()
+    checks += config_checks
+    checks += _doctor_vault(vault_path)
+    checks += _doctor_index(index_path)
+    checks += _doctor_plugin_trees()
+    checks += _doctor_embeddings(db_path, loaded)
 
     failed = 0
     for status, name, detail in checks:

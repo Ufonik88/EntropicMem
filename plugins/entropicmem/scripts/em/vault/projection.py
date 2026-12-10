@@ -71,16 +71,15 @@ from __future__ import annotations
 
 import contextlib
 import json
-import os
 import re
 import sqlite3
-import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Sequence
 
 from em.clock import short_id
 from em.store.types import OWNER_ONLY_TIERS, Scope
+from em.util.atomic import atomic_write
 from em.util.fsperm import chmod_posix
 from em_internal.vault import Vault
 
@@ -264,26 +263,7 @@ def merge(
 # --- writing --------------------------------------------------------------
 
 
-def _atomic_write(target: Path, text: str) -> None:
-    """Replace ``target`` in one rename; a failed write leaves no debris.
 
-    Same contract as every other writer in the tree: the temp file lives in the
-    destination directory (so the rename never crosses a filesystem) and is
-    unlinked on any failure, never left beside the note for the user to trip
-    over.
-    """
-    fd, temp_name = tempfile.mkstemp(dir=str(target.parent), prefix=f".{target.name}.", suffix=".tmp")
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8", newline="") as handle:
-            handle.write(text)
-        if target.exists():
-            # mkstemp creates 0600; keep whatever mode the file already had.
-            os.chmod(temp_name, target.stat().st_mode & 0o7777)
-        os.replace(temp_name, target)
-    except BaseException:
-        with contextlib.suppress(OSError):
-            os.unlink(temp_name)
-        raise
 
 
 def _read_raw(path: Path) -> str:
@@ -311,7 +291,7 @@ def _commit(vault: Vault, relative: Path, text: str, action: str, report: Projec
     target.parent.mkdir(parents=True, exist_ok=True)
     if not parent_existed:
         chmod_posix(target.parent, 0o700)
-    _atomic_write(target, text)
+    atomic_write(target, text, newline="")
     report.written.append(relative)
 
 

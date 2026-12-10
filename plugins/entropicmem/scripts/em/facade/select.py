@@ -109,9 +109,9 @@ def store_kind(db_path: Union[Path, str]) -> str:
 
 def _peek(path: Path) -> tuple[int, set[str]]:
     """Read the version and table names without opening the file for writing."""
-    # as_uri() rather than an f-string: a Windows path has backslashes, which are
-    # not valid in a file: URI (invariant 10).
-    conn = sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True)
+    from ..store.db import open_db
+
+    conn = open_db(path, readonly=True)
     try:
         version = int(conn.execute("PRAGMA user_version").fetchone()[0])
         tables = {

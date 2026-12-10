@@ -22,6 +22,7 @@ import shutil
 import tempfile
 from pathlib import Path
 
+from em.util.atomic import atomic_write
 from em.util.fsperm import chmod_posix
 
 try:
@@ -120,18 +121,7 @@ def is_encrypted(db_path: Path) -> bool:
 def _write_private_bytes(path: Path, data: bytes) -> None:
     """Atomically write *data* to *path* with a private POSIX mode."""
     path.parent.mkdir(parents=True, exist_ok=True)
-    fd, temp_name = tempfile.mkstemp(prefix=f".{path.name}.", dir=str(path.parent))
-    try:
-        with os.fdopen(fd, "wb") as handle:
-            handle.write(data)
-            handle.flush()
-            os.fsync(handle.fileno())
-        chmod_posix(temp_name, 0o600)
-        os.replace(temp_name, path)
-    except BaseException:
-        with contextlib.suppress(OSError):
-            os.unlink(temp_name)
-        raise
+    atomic_write(path, data, mode=0o600, fsync=True)
 
 
 def _fsync_dir(path: Path) -> None:

@@ -48,6 +48,7 @@ from pathlib import Path
 from typing import Union
 
 from em.graph.model import EntityGraph, GraphEntity, GraphRelation
+from em.store.db import open_db
 
 #: The profile a local owner session writes under. Mirrors
 #: ``MemoryEngine(profile_id="default")`` and the provider's
@@ -119,7 +120,7 @@ def load_entity_graph(
         )
 
     try:
-        conn = sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True)
+        conn = open_db(path, readonly=True)
     except sqlite3.Error:
         return EntityGraph(
             scope_profile=profile,
