@@ -156,25 +156,6 @@ def store_links(
     return count
 
 
-def delete_links_for_note(db: sqlite3.Connection, source_path: str) -> None:
-    """Remove all wikilink edges from a note (used on note deletion/update)."""
-    source_ids = _node_ids_for(db, source_path)
-    if _has_table(db, "notes_meta"):
-        try:
-            rows = db.execute(
-                "SELECT note_id FROM notes_meta WHERE path = ?", (source_path,)
-            ).fetchall()
-            source_ids.update(row[0] for row in rows)
-        except sqlite3.Error as exc:
-            logger.warning("notes_meta path lookup failed for %r: %s", source_path, exc)
-    for sid in source_ids:
-        db.execute(
-            "DELETE FROM graph_edges WHERE source_id = ? AND kind = 'wikilink'",
-            (sid,),
-        )
-    db.commit()
-
-
 # ── queries ─────────────────────────────────────────────────────────────────
 
 def get_outgoing_links(db: sqlite3.Connection, source_path: str) -> List[Dict]:

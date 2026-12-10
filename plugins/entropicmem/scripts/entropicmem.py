@@ -85,14 +85,6 @@ def validate_domain(domain: str) -> str:
     safe = re.sub(r'[^a-zA-Z0-9\s-]', '', domain).strip()
     return safe or "Knowledge"
 
-def validate_query(query: str, max_len: int = 500) -> str:
-    """Validate and truncate query string."""
-    if not query:
-        return ""
-    # Remove any potential injection chars, just keep reasonable text
-    safe = query.strip()[:max_len]
-    return safe
-
 def validate_entropic_id(eid: str) -> str:
     """Validate entropic_id format (16-char hex)."""
     if not eid:
@@ -101,16 +93,6 @@ def validate_entropic_id(eid: str) -> str:
     if re.fullmatch(r'[a-f0-9]{16}', eid.lower()):
         return eid.lower()
     raise ValueError(f"Invalid entropic_id format: {eid}")
-
-def validate_path(path: str, max_len: int = 4096) -> str:
-    """Validate file/path input."""
-    if not path:
-        return ""
-    # Basic sanitization - prevent directory traversal
-    safe = path.strip()[:max_len]
-    if '..' in safe or safe.startswith('/'):
-        raise ValueError(f"Invalid path: {path}")
-    return safe
 
 def validate_url(url: str) -> str:
     """Validate URL scheme and block internal addresses (incl. DNS rebinding)."""

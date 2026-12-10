@@ -7,7 +7,7 @@ mutated after it is handed to ``MemoryStore.add``.
 
 from __future__ import annotations
 
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from typing import Any, Literal, Mapping
 
 # --- §3.4 status machine -------------------------------------------------
@@ -294,10 +294,6 @@ class MemoryPatch:
 
     def __bool__(self) -> bool:
         return bool(self.as_dict())
-
-
-def with_content(draft: MemoryDraft, content: str) -> MemoryDraft:
-    return replace(draft, content=content)
 
 
 @dataclass(frozen=True)

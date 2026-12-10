@@ -103,15 +103,6 @@ def embed_text(text: str) -> Optional[List[float]]:
     return vec.tolist()
 
 
-def embed_batch(texts: List[str]) -> Optional[List[List[float]]]:
-    """Batch-embed multiple texts. Returns None if deps missing."""
-    model = get_embedder()
-    if model is None:
-        return None
-    vecs = model.encode(texts, normalize_embeddings=True, batch_size=32)
-    return [v.tolist() for v in vecs]
-
-
 # ── storage ─────────────────────────────────────────────────────────────────
 
 def _vec_to_blob(vec: List[float]) -> bytes:

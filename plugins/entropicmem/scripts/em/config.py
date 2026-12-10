@@ -21,7 +21,7 @@ from __future__ import annotations
 
 import math
 import re
-from dataclasses import dataclass, field, fields, is_dataclass
+from dataclasses import dataclass, field
 from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
 
 #: The calibration record this file is derived from — grid, split ids, holdout numbers.
@@ -702,19 +702,4 @@ def config_schema_fields() -> Tuple[Dict[str, Any], ...]:
     return tuple(out)
 
 
-def iter_leaf_keys(config: Optional[Config] = None) -> Tuple[str, ...]:
-    """Every typed leaf's dotted key, in declaration order (tests and tooling)."""
-    node = config if config is not None else Config()
-    keys: List[str] = []
 
-    def walk(current: Any, prefix: str) -> None:
-        for f in fields(current):
-            value = getattr(current, f.name)
-            key = f"{prefix}{f.name}"
-            if is_dataclass(value):
-                walk(value, key + ".")
-            else:
-                keys.append(key)
-
-    walk(node, "")
-    return tuple(keys)

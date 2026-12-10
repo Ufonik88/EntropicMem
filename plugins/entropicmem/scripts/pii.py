@@ -211,7 +211,4 @@ def check_pii(text: str, mode: str = "warn",
     return result
 
 
-def scan_fact_content(content: str, title: str = "", tags: str = "") -> List[PIIFinding]:
-    """Scan a fact's content, title, and tags for PII."""
-    combined = f"{title}\n{content}\n{tags}"
-    return scan_pii(combined)
+
