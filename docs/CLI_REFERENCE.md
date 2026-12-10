@@ -70,11 +70,12 @@ All commands: `python3 ~/.hermes/plugins/entropicmem/scripts/entropicmem.py <cmd
 |---------|-------------|
 | `embed [--rebuild]` | Manage vector embeddings (run under the embedder venv) |
 | `timeline [--from YYYY-MM-DD] [--to YYYY-MM-DD] [--domain D] [--limit N]` | Facts chronologically |
-| `security enable\|disable\|status` | Offline encryption at rest (whole-file Fernet; not for the live Hermes path) |
+| `security enable\|disable\|status\|fix-permissions` | Offline encryption at rest (whole-file Fernet; not for the live Hermes path); `fix-permissions` restricts an existing vault/index to private file modes |
 | `patch-core <persona\|user_profile> --patch "<find>" [--replacement "<text>"]` | Surgically update Core Memory (Persona / User Profile; opt-in via `core_memory_writable`) |
 | `export [output]` | Memory capsule (tar.gz: memory.db + optional vault + manifest; default `capsule.tar.gz`) |
-| `import <input>` | Import memory capsule |
+| `import <input> [--trust-unverified]` | Import memory capsule (capsules prove integrity, not origin — an unverified import needs the explicit `--trust-unverified`) |
 | `audit [--limit N]` | Recent security audit log |
+| `audit verify` | Verify the v3 audit hash chain |
 
 ## Jobs
 
@@ -100,6 +101,7 @@ All commands: `python3 ~/.hermes/plugins/entropicmem/scripts/entropicmem.py <cmd
 | `pending list [--limit N]` | List quarantined auto-extract facts |
 | `pending promote <id>` | Promote a pending fact to durable memory |
 | `pending discard <id>` | Discard a pending fact |
+| `pending prune [--older-than 30d]` | TTL-purge old pending facts (EM-111) |
 
 Env: `ENTROPICMEM_VAULT_PATH`, `ENTROPICMEM_INDEX_DB`, `ENTROPICMEM_MEMORY_DB` (defaults resolve under `$HERMES_HOME/entropicmem/`).
 

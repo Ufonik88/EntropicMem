@@ -23,21 +23,21 @@ All engine code lives under `plugins/entropicmem/scripts/`, inside the plugin di
 | Triple extraction | `plugins/entropicmem/scripts/triple_extract.py` | Rule-based subject, predicate, object extraction |
 | Graph export | `plugins/entropicmem/scripts/em/graph/` (`model.py`, `export.py`, `assets/`) | D3 HTML viewer (with markdown sanitize pass) + json/dot/canvas export |
 | Ingest v2 | `plugins/entropicmem/scripts/em/ingest/` (`html_text.py`, `article.py`) | stdlib `html.parser` → text, size caps, chunking, Appendix C.6 key points, and `pending` claims linked through `EntityLinker`; the CLI's `ingest` writes one note under `Sources/` |
-| CLI | `plugins/entropicmem/scripts/entropicmem.py` | 35 top-level commands over the modules above |
+| CLI | `plugins/entropicmem/scripts/entropicmem.py` | 38 top-level commands over the modules above |
 | Plugin | `plugins/entropicmem/` | Hermes `MemoryProvider`: 9 tools, 6 lifecycle hooks, config schema |
 | Graph server | `scripts/graph_server/server.py` | FastAPI: `/refresh` (always token-gated, the one writer), `/api/note/{id}`, `/api/note/by-title/{title}`, `/api/search` (10 rps token bucket), `/api/path`, `/health`; reads open `index.db` `mode=ro`; loopback bind enforced, Host allowlist, CSP, static or per-run token, sensitive-domain bodies served as summaries |
 | Static graph server | `plugins/entropicmem/scripts/graph_static.py` | stdlib server behind `graph serve`: `graph.html`/`graph.json` only, same bind rule, Host allowlist and CSP, no token |
 
 ## The v3 storage core (`em/`, on `main`, not live yet)
 
-Beside the 2.8.x provider above, `main` carries the 3.0 development line
-(`3.0.0.dev0`): a second, stdlib-only package under
-`plugins/entropicmem/scripts/em/`, with its own schema and migrations. **Nothing
-in it is wired into the plugin yet — except `em.config`, EM-407's typed config
-read by the provider at `initialize`** — the provider still runs the engine in
-the component map above. The wiring is EM-211 (a legacy facade over `em.store`),
-whose facade `V3Engine` now implements the whole provider-facing contract; what
-remains is the entity-linker job and then switching the provider over. Every
+The 3.0.4 line on `main` carries a second, stdlib-only package under
+`plugins/entropicmem/scripts/em/`, with its own schema and migrations. It is
+wired into the plugin through the facade: `em.facade.select.open_engine`
+routes by store schema, so a v3 store is served by `V3Engine` over
+`em.store`, a v2 store by the legacy engine in the component map above, and
+EM-407's typed config (`em.config`) is read by the provider at `initialize`.
+The owner's gated cutover is what moves a live store from the second engine
+to the first; until then serving a v2 store is unchanged. Every
 module is listed in `[tool.setuptools] packages`, and `em.__version__` is the
 single version source for the whole repo.
 
@@ -52,13 +52,13 @@ single version source for the whole repo.
 | `em.store.audit` | The hash-chained `audit_log`, appended inside the caller's transaction (invariant 3) |
 | `em.store.jobs` | `JobQueue`: enqueue / claim / complete / fail, `dedupe_key`, leases, dead-letter |
 | `em.store.backup` | `BackupManager`: `create`, `verify`, `rotate`, and a guarded `restore` |
-| `em.store.migrations` | The migration framework, migrations `0001`–`0004`, and `assert_safe_db_path` |
+| `em.store.migrations` | The migration framework, migrations `0001`–`0005`, and `assert_safe_db_path` |
 | `em.jobs.worker` | `JobWorker` + `HandlerRegistry`: claim, run outside the write transaction (invariant 2), lease heartbeat, retry with backoff |
 | `em.jobs.cli` | `entropicmem worker run`: the job entry point a cron can call |
 | `em.formation.entity_linker` | The two-sighting linker **and** `make_link_handler`: it runs as a `link:<memory_id>:<version>` job, never inside a write (invariant 2) |
 | `em.ingest` | EM-607's document path: `html_text.html_to_text` (stdlib parser, chrome dropped, headings/lists kept), `article.prepare`/`chunk_text`/`key_points`/`build_note`, and `queue_claims` (pending rows via the write policy, mentions via `EntityLinker`) |
 | `em.facade.contract` | The provider contract derived by AST scan over the provider source; `tests/parity/` is its gate. `PROVIDER_ATTRIBUTES` is empty, so the provider reaches the engine only through methods both engines implement |
-| `em.facade.engine` | `V3Engine`: the whole `LegacyEngine` API over `em.store` — reads, writes and the mirror call. Complete as a library, **not wired in**; see the facade rules in [`V3_FOUNDATIONS.md`](V3_FOUNDATIONS.md) |
+| `em.facade.engine` | `V3Engine`: the whole `LegacyEngine` API over `em.store` — reads, writes and the mirror call. Complete as a library and wired in via `em.facade.select.open_engine` (a v3 store routes here; a v2 store keeps the legacy engine until the cutover); see the facade rules in [`V3_FOUNDATIONS.md`](V3_FOUNDATIONS.md) |
 | `em.retrieval.query` | EM-301's `QueryAnalyzer`: text normalisation, IDF term selection, intent, entity detection, and the common temporal shapes |
 | `em.retrieval.temporal` | The `TimeRange` a query may carry (the full temporal grammar is EM-310) |
 | `em.retrieval.candidates` | EM-302's candidate generators (`bm25`, `entity`, `episodic`, `recent`, `pinned`), `Candidate`, `RetrievalContext`, and `scope_sql` — the §3.5 rule as SQL |
@@ -78,7 +78,7 @@ The v3 store is not live. `entropicmem worker run` and the migration commands
 refuse any path outside a test tree unless `ENTROPICMEM_ALLOW_LIVE_MIGRATION=1`
 is set, and the cutover is the owner's call.
 
-**Where this sits in the plan:** the released line is 2.8.1 (tag `7e02412` on `release/2.8.x`, catalog-pinned) and `main` is the 3.0 development line. What is built, what is next, and the rules for changing either, live in [`plan/REMAINING_PLAN.md`](plan/REMAINING_PLAN.md) (§2 is the state, §11 is the cold-start page) and [`plan/NEXT_CHUNK.md`](plan/NEXT_CHUNK.md), which holds exactly one chunk ahead.
+**Where this sits in the plan:** the released line is 3.0.4 on `main` (catalog-pinned); the 2.8.x line remains on `release/2.8.x` for its users. What is built, what is next, and the rules for changing either, live in [`plan/REMAINING_PLAN.md`](plan/REMAINING_PLAN.md) (§2 is the state, §11 is the cold-start page) and [`plan/NEXT_CHUNK.md`](plan/NEXT_CHUNK.md), which holds exactly one chunk ahead.
 
 ## Storage layout
 

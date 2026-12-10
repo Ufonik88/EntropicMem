@@ -4,8 +4,8 @@
 the normal suite (`tests/unit/test_em901_upgrade_drills.py`), so this page
 cannot silently rot: if an upgrade path breaks, a drill goes red.
 
-**Who this is for:** an existing user on the released line (`v2.8.1`, what the
-Hermes catalog pins) deciding whether to take the 3.0 update, and anyone
+**Who this is for:** an existing user on the released 3.x line (or still on
+2.8.1) deciding whether to take the 3.0 update, and anyone
 migrating a v2 store to the v3 engine.
 
 ## The one-paragraph answer
@@ -86,27 +86,27 @@ recorded edge cases (duplicate content, orphans, unparseable timestamps,
 
 1. Back up (the migration also takes its own verified pre-migration backup
    automatically).
-2. Run the store migrator with the explicit opt-in — the runner refuses
-   anything that is not a temp/test path otherwise, so the flag is the
-   deliberate act:
+2. Check the store, then migrate it with the friendly cutover command —
+   `memory upgrade` wraps the real migrator (its own verified backup, guard
+   and parity checks are the safety net the drills proved):
 
    ```
-   ENTROPICMEM_ALLOW_LIVE_MIGRATION=1 python -c \
-     "from em.store.db import open_db; from em.store.migrations import migrate; \
-      conn = open_db('memory.db'); migrate(conn); conn.close()"
+   entropicmem memory upgrade --status   # read-only: report the current shape
+   entropicmem memory upgrade --yes      # back up, migrate, verify, report
    ```
 
-   (run inside the plugin's `scripts/` directory, against a **copy first** —
-   the drills are exactly that, run every CI push)
+   `--yes` refuses when the store is already v3, when a migration lock
+   exists, or while the provider is running, and the command sets the
+   live-migration opt-in itself — your explicit invocation is the
+   deliberate act. (Try it against a **copy first** — the drills are
+   exactly that, run every CI push.) Then restart Hermes. Not to be
+   confused with the CLI's older `migrate` command: that is the v2-only
+   provenance migration and refuses on a v3 store.
 3. Re-opening a migrated store needs no env var: the migration runner's
    path guard runs only when a migration would actually run (a drill pins
    it), so the opt-in is the one-time act it was meant to be. Creating a
    fresh store needs no env var either (an empty store has nothing the guard
    protects).
-4. Note the CLI's existing `migrate` command is **not** this: it is the v2-only
-   P1 provenance migration and refuses on a v3 store. A friendly
-   `entropicmem memory upgrade` command wrapping the real migrator is a
-   recorded gap for the release checklist.
 4. The drill report is the evidence this is safe for real stores: the data
    move is lossless (renames, not drops), duplicates are superseded rather
    than deleted, orphan rows are preserved in the `v2_*` tables, and the audit
@@ -114,12 +114,9 @@ recorded edge cases (duplicate content, orphans, unparseable timestamps,
 
 ## Known gaps
 
-- There is **no `doctor` command yet** (the drills verify integrity, counts,
-  legacy-id resolution and the served path directly). A `doctor` that wraps
-  those checks is a recorded candidate for the release checklist.
-- There is **no friendly cutover command** — the store migrator is a library
-  call (the snippet above); wrapping it as `entropicmem memory upgrade` is a
-  recorded gap for the release checklist.
+- `doctor` and `memory upgrade` (chunk 52) ship both commands this page
+  describes: `doctor` is the read-only integrity/config/vault/index report,
+  and `memory upgrade` wraps the migrator behind `--status` / `--yes`.
 - The eval parity half of the drill is the engine-parity suite
   (`tests/parity/test_engine_parity.py`), which pins the v2 and v3 engines to
   the same behaviors; the drills add the migrated-data parity (pre-migration

@@ -4,7 +4,7 @@
 
 # EntropicMem: Standalone Agent Memory System
 
-> A self-contained knowledge engine for Hermes Agent. SQLite memory, Markdown vault, visual graph, and a 36-command knowledge loop. Install from the Hermes plugin catalog or via `/learn`.
+> A self-contained knowledge engine for Hermes Agent. SQLite memory, Markdown vault, visual graph, and a 38-command knowledge loop. Install from the Hermes plugin catalog or via `/learn`.
 
 > **Public repo.** Never commit personal data: real names beyond the maintainer handle, home paths, emails, IPs, employer or client details, or memory/graph exports. See [CONTRIBUTING.md](CONTRIBUTING.md) for the rule and the pre-commit checklist.
 
@@ -260,14 +260,14 @@ Five cooperating layers, full model in [docs/MEMORY_MODEL.md](docs/MEMORY_MODEL.
 | Group | Commands |
 |-------|----------|
 | Vault & knowledge | `init`, `ingest`, `ingest-pile`, `query`, `note`, `research`, `lint`, `moc`, `hotcache`, `open`, `vault lint` |
-| Memory engine | `remember`, `recall`, `forget --confirm`, `memory stats/list/project/reindex` (`stats` shortcut), `extract`, `reinforce`, `history`, `consolidate --confirm` |
+| Memory engine | `remember`, `recall`, `forget --confirm`, `memory stats/list/project/reindex/upgrade` (`stats` shortcut), `doctor`, `extract`, `reinforce`, `history`, `consolidate --confirm` |
 | Episodic & triples | `episode add/list/stats`, `triple extract/list/stats/neighbors/path/inconsistencies` |
 | Index & graph | `index rebuild/refresh/status`, `graph export/serve/show` |
 | Vectors & time | `embed --rebuild`, `timeline` |
-| Security | `security enable/disable/status`, `patch-core` |
-| Portability | `export`, `import` |
+| Security | `security enable/disable/status/fix-permissions`, `patch-core` |
+| Portability | `export`, `import [--trust-unverified]` |
 | Provenance & sync | `migrate`, `shared-init`, `publish`, `pull` |
-| Governance | `audit`, `pending list/promote/discard` |
+| Governance | `audit [verify]`, `pending list/promote/discard/prune` |
 | Jobs | `worker run` |
 
 ## Hermes Integration

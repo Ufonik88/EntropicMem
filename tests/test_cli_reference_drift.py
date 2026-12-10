@@ -21,6 +21,8 @@ REPO = Path(__file__).resolve().parents[1]
 CLI = REPO / "plugins" / "entropicmem" / "scripts" / "entropicmem.py"
 REFERENCE = REPO / "docs" / "CLI_REFERENCE.md"
 README = REPO / "README.md"
+ARCHITECTURE = REPO / "docs" / "ARCHITECTURE.md"
+PYPROJECT = REPO / "pyproject.toml"
 
 # Fewer than this means the usage line was parsed wrongly, not that the CLI shrank.
 _SANITY_FLOOR = 20
@@ -55,12 +57,35 @@ def _declared_count(path: Path) -> int:
     return int(match.group(1))
 
 
+def _declared_hero_count(path: Path) -> int:
+    """The ``N-command`` hero form (README's first line, pyproject's description).
+
+    The ``top-level commands`` regex above never matched these, and the
+    README hero drifted to 36 while the real count was 38.
+    """
+    match = re.search(r"(\d+)-command", path.read_text(encoding="utf-8"))
+    assert match, f"{path.name} no longer states a hero command count"
+    return int(match.group(1))
+
+
 def test_reference_declares_the_real_command_count() -> None:
     assert _declared_count(REFERENCE) == len(top_level_commands())
 
 
 def test_readme_declares_the_real_command_count() -> None:
     assert _declared_count(README) == len(top_level_commands())
+
+
+def test_architecture_declares_the_real_command_count() -> None:
+    assert _declared_count(ARCHITECTURE) == len(top_level_commands())
+
+
+def test_readme_hero_declares_the_real_command_count() -> None:
+    assert _declared_hero_count(README) == len(top_level_commands())
+
+
+def test_pyproject_declares_the_real_command_count() -> None:
+    assert _declared_hero_count(PYPROJECT) == len(top_level_commands())
 
 
 def test_every_top_level_command_has_a_reference_entry() -> None:
