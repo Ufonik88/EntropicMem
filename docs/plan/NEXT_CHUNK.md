@@ -9,12 +9,12 @@
 > stops sending upgraders to a raw migrator snippet now that `doctor` and
 > `memory upgrade` ship, and the stale command-count/version stamps in
 > README and `docs/ARCHITECTURE.md` are corrected and pinned. Working-tree
-> only: not committed, not pushed, no CI run; the embeddings flag stays OFF
-> on its standing trigger. The plan's landing checklist carries the
-> figures re-stamp, mutation checks and commit split for whoever lands it.
-> Done in the working tree: each win test-first red→green, mutations red
-> with hash-verified copy-restores, targeted guards and ruff parity
-> green; the full suite was not run (figures re-stamp at landing).
+> and figures-stamped; the fast-forward merge to `main` follows green
+> CI on the exact tip. The embeddings flag stays OFF on its standing
+> trigger. Each win test-first red→green, mutations red with
+> hash-verified copy-restores, targeted guards and ruff parity green,
+> and the full suite measured locally under CI's install line (the
+> single pre-stamp figures-guard red resolved by the stamp).
 
 > **2026-12-04: the `v3.0.4` release-prep — LANDED on `main` as PR #32 (squash
 > `e426062`), its figures record re-anchored one commit later by PR #33 (squash

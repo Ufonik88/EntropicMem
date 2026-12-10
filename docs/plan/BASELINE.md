@@ -26,11 +26,13 @@ other three.
 
 | Environment | Command | Triple |
 |---|---|---|
-| **CI, `test` job, Python 3.12** (the figure of record) | `pytest -q tests/` | **3397 passed, 4 skipped, 2 xfailed** *(the Sentry-error-reporting branch's own run read it on all five Python legs — run [`47999817265`](https://github.com/Ufonik88/EntropicMem/actions/runs/47999817265), the `test (3.12)` job log — with the two figures guards red on the pre-stamp tree; this stamp is the re-anchor they were waiting for)* |
-| This box, bare (`.venv311`, no extras) | `pytest -q tests/` | **3302 passed, 20 skipped, 2 xfailed** |
-| This box, + the private digest list | `ENTROPICMEM_PRIVACY_DIGESTS_FILE=… pytest -q` | **3303 passed, 19 skipped, 2 xfailed** |
-| This box, CI-equivalent (`.venv` 3.12 + extras + digest) | `pytest -q tests/` | **3399 passed, 2 skipped, 2 xfailed** |
-| This box, Python 3.10 (`.venv310`, CI pins) | `pytest -q tests/` | **3399 passed, 2 skipped, 2 xfailed** |
+| **CI, `test` job, Python 3.12** (the figure of record) | `pytest -q tests/` | **3402 passed, 4 skipped, 2 xfailed** *(projected by the host-pin relation from the measured CI-equivalent below — the landing run's `test (3.12)` leg reads it and a read pass replaces the projection)* |
+| This box, bare (`.venv311`, no extras) | `pytest -q tests/` | **3307 passed, 20 skipped, 2 xfailed** |
+| This box, + the private digest list | `ENTROPICMEM_PRIVACY_DIGESTS_FILE=… pytest -q` | **3308 passed, 19 skipped, 2 xfailed** |
+| This box, CI-equivalent (`.venv` 3.12 + extras + digest) | `pytest -q tests/` | **3404 passed, 2 skipped, 2 xfailed** |
+| This box, Python 3.10 (`.venv310`, CI pins) | `pytest -q tests/` | **3404 passed, 2 skipped, 2 xfailed** |
+
+Read as at `2f8b044` (the small-wins docs record commit — the stamp is one commit later, docs-only, because the ancestry rule needs a stamp after the last suite-surface commit: three small-win cards — doctor dashboard-config parity with one new guard, the typed mirror default alignment moving its pin, and upgrade/current-state doc truth with three new drift pins — plus `docs/SMALL_WINS_PLAN.md`, whose docs-links case is the fifth new test; mutation checks red per win with hash-verified copy-restores). **The one measured leg is the CI-equivalent, 3404 / 2 / 2, reconciled by the pinned relations:** the full suite under CI's own install line ran on the box against this exact tree — **1 failed, 3403 passes, 2 skips, 2 xfails in 247.72s** — and the single red is the figures-guard read-as-at row this stamp resolves (the pre-stamp shape), so 3403 + 1 = 3404. The history agrees independently: the Sentry stamp's CI-equivalent was 3399 / 2 / 2 and this pass adds exactly **+5** — one doctor guard, three drift pins, one docs-links case — 3399 + 5 = 3404. bare / digest / 3.10 are derived by the measured +5 delta and the record carries `derived: true` with CI **3402 / 4 / 2**, **projected** by the host-pin relation — the branch has no read figure yet, so the landing run's `test (3.12)` leg reads it and a read pass replaces the projection.
 
 Read as at `92318b8` (the Sentry error reporting branch's fix commit — the
 branch adds `tests/test_em_observability.py`, so the ancestry rule needs a
@@ -635,15 +637,15 @@ be verified on a box that has one — this box does, which is why the two pins s
 *passes* in the CI-equivalent 3.12 row above; the 3.10 venv has no host checkout, so
 its row shows the same four skips as CI.
 
-**The full bare → CI ladder** (the `v3.0.3` release-prep's one listing guard adds +1 passed at every leg over the harness-compatibility stamp; the measured ladder below carries the rest):
+**The full bare → CI ladder** (the small-wins pass adds +5 passed at every leg over the Sentry stamp; the measured ladder below carries the rest):
 
 ```
-bare          3302 / 20 / 2
+bare          3307 / 20 / 2
 + extras      +96 passed, −17 skipped   (fastapi/crypto/numpy files)
 + digest list +1 passed,  −1 skipped    (test_no_personal_data.py)
-= CI-equiv    3399 /  2 / 2
+= CI-equiv    3404 /  2 / 2
 − host pins   −2 passed,  +2 skipped    (the two hermes-agent tests skip in CI)
-= CI          3397 /  4 / 2   (read from the branch run's 3.12 job log)
+= CI          3402 /  4 / 2   (projected by the host-pin relation)
 ```
 
 ## Citing CI evidence — one trap

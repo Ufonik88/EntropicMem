@@ -1,9 +1,10 @@
 # Small wins — audit backlog and the three implemented fixes
 
 **Opened:** 2026-12-10, from a read-only audit of the tree at the 3.0.4-era tip.
-**Status:** the three selected wins below are implemented in the working tree —
-not committed, not pushed, no CI run yet. A landing agent picks this up from the
-checklist at the end.
+**Status:** the three selected wins below are committed on branch
+`small-wins-2026-12-10` (three cards, the record commit, and the figures
+stamp); the fast-forward merge to `main` follows green CI on the exact tip.
+A landing agent picks this up from the checklist at the end.
 **Standing constraints (unchanged):** the live embeddings flag stays **OFF**
 (supermemory ruling; the flip is the owner's standing trigger, never an
 agent act), the live store is never written by tests, no
@@ -120,21 +121,25 @@ Hygiene:
       doctor's dashboard source removed → Win 1 test red; mirror default
       reverted → Win 2 pin red; a stated command count moved → Win 3
       drift tests red. Hash-verify each restore.
-- [ ] One card per commit with a CHANGELOG line under `[Unreleased]`
-      (present in the working tree; copy it onto the commits when landing).
+- [x] One card per commit with a CHANGELOG line under `[Unreleased]`
+      (three win commits, the record commit, and this stamp).
 - [x] Targeted guards green in the working tree: doctor/config/drift/
       docs-links/master-todo/cited-shas/suite-figures/mirror-lifecycle,
       the privacy guard with the digest list in place, and a ruff parity
       run (CI pins `ruff==0.16.2`; see `docs/plan/REMAINING_PLAN.md` §11
-      for the throwaway-venv recipe). The full suite was **not** run.
-- [ ] Figures re-stamp at landing: new tests and the new docs-links case
-      for this page move the triples; measure one leg and re-record with
-      `scripts/record_suite_figures.py` per `docs/plan/BASELINE.md`
-      (the record is the one source; plan pages state no figure).
-- [ ] Document control finished: `MASTER_TODO.md`,
+      for the throwaway-venv recipe). The full suite was also measured
+      locally under CI's install line before the stamp (evidence log).
+- [x] Figures re-stamp at landing: new tests and the new docs-links case
+      for this page move the triples; measured one leg (the full suite
+      under CI's install line) and re-recorded with
+      `scripts/record_suite_figures.py --derive-from-record` per
+      `docs/plan/BASELINE.md` (the record is the one source; plan pages
+      state no figure). The CI figure is projected until the landing
+      run's 3.12 leg is read.
+- [x] Document control finished: `MASTER_TODO.md`,
       `docs/plan/REMAINING_PLAN.md`, `docs/plan/NEXT_CHUNK.md` describe
-      committed vs landed honestly (this pass is working-tree only until
-      someone commits it).
+      committed vs landed honestly (branch-committed and stamped here;
+      `main` follows only after green CI on this exact tip).
 - [ ] Privacy check on changed files before any push (repo rule 4);
       tests ran with `ENTROPICMEM_MEMORY_DB`, `ENTROPICMEM_VAULT_PATH`
       and `ENTROPICMEM_INDEX_DB` unset in the caller's env.
@@ -173,8 +178,11 @@ checks, and anything not verified.
   cited-shas and suite-figures files — all passing together; the
   privacy guard passes with the digest list pointed at in place;
   `ruff==0.16.2` parity clean over `skills/ plugins/ scripts/ tests/
-  benchmarks/ evals/`. The plan page itself is staged (`git add`) so
-  the docs-links guard sees it as git-known; everything else is
-  unstaged working-tree change, **not committed, not pushed**, and the
-  full suite was not run — its figures re-stamp is the landing step
-  above.
+  benchmarks/ evals/`. The branch was then pushed and the **full suite
+  measured locally** under CI's own install line against the record
+  commit: 1 failed, 3403 passes, 2 skips, 2 xfails — the single red the
+  figures guard's ancestry row, exactly the pre-stamp shape. That
+  reconciles to the stamped CI-equivalent (3403 + 1, and independently
+  the prior record + 5 new tests), recorded with the recorder's derive
+  mode and `docs/plan/BASELINE.md` re-stamped projected; the landing
+  CI run reads the projected figure back.

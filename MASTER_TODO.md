@@ -581,15 +581,16 @@ points at.
 > dashboard-config parity; Win 2, the typed mirror default aligned to
 > shipped behaviour; Win 3, upgrade-path and current-state doc truth,
 > including the drift guard's blind spots. The implementations are in the
-> working tree only — not committed, not pushed, no CI run; the embeddings
-> flag stays OFF on its standing trigger and the live store is untouched.
-> Each win was test-first (red before its fix, red again under a
-> copy-restored mutation), and the targeted guards — doctor, typed
-> config, drift, docs-links, master-todo, cited-shas, suite-figures,
-> mirror lifecycle, the privacy guard with its digest list in place —
-> pass in the working tree with ruff parity clean; the full suite was
-> not run, and its figures re-stamp belongs to the landing, per the
-> plan. The rest of the audit (per-turn perf churn, hygiene) is backlog in that
+> committed on branch `small-wins-2026-12-10` (three cards, the record
+> commit, and the figures stamp); the fast-forward merge to `main`
+> follows green CI on the exact tip. The embeddings flag stays OFF on
+> its standing trigger and the live store is untouched. Each win was
+> test-first (red before its fix, red again under a copy-restored
+> mutation); the full suite was measured locally under CI's install
+> line with the single pre-stamp figures-guard red the stamp resolves,
+> and the targeted guards — doctor, typed config, drift, docs-links,
+> master-todo, cited-shas, suite-figures, mirror lifecycle, the privacy
+> guard with its digest list in place — pass with ruff parity clean. The rest of the audit (per-turn perf churn, hygiene) is backlog in that
 > plan with a measure-first step.
 
 ---
