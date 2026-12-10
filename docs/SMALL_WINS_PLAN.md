@@ -6,11 +6,11 @@ record and branch-stamp commits, the merge of `origin/main`'s v3.0.5 landing,
 and the combined figures stamp, fast-forwarded after 13/13 check-runs went
 green on the exact tip; the branch is retired). The landing run's
 `test (3.12)` leg read the host-pin projection back exactly, so no figure
-moved; the record stays marked projected until the formal read pass rides
-the next figures-moving card (citing a new run id needs an allowlist entry
-in `tests/`). The landing checklist at the end is closed except the
-privacy item, which could not be re-run on this box (the digest list is
-absent; see the item).
+moved, and the read pass folded it into the record (the run id is
+allowlisted in `tests/test_cited_shas.py` as an Actions id, not a
+commit). The landing checklist at the end is closed except the privacy
+item, which could not be re-run on this box (the digest list is absent;
+see the item).
 **Standing constraints (unchanged):** the live embeddings flag stays **OFF**
 (supermemory ruling; the flip is the owner's standing trigger, never an
 agent act), the live store is never written by tests, no

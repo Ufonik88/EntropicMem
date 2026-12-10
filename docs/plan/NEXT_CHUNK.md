@@ -13,7 +13,8 @@
 > README and `docs/ARCHITECTURE.md` are corrected and pinned. Merged
 > with `origin/main` (the v3.0.5 Orca landing) and combined-figures-
 > stamped on top; the landing run read the projected CI figure back
-> exactly. The embeddings flag stays OFF on its standing
+> exactly, and the read pass folded it into the record. The embeddings
+> flag stays OFF on its standing
 > trigger. Each win test-first red→green, mutations red with
 > hash-verified copy-restores, targeted guards and ruff parity green,
 > and the full suite measured locally under CI's install line (the

@@ -585,8 +585,8 @@ points at.
 > figures stamp, the merge of `origin/main`'s v3.0.5 landing, and the
 > combined re-stamp; 13/13 check-runs green on the exact tip, branch
 > retired), and the landing run read the projected CI figure back
-> exactly (BASELINE is the record; the formal read pass rides the next
-> figures-moving card). The embeddings flag stays OFF on
+> exactly (the read pass is folded into the record; BASELINE is the
+> record). The embeddings flag stays OFF on
 > its standing trigger and the live store is untouched. Each win was
 > test-first (red before its fix, red again under a copy-restored
 > mutation); the full suite was measured locally under CI's install
@@ -663,7 +663,8 @@ small-wins landing tip: the merge of `origin/main`'s v3.0.5 Orca landing
 into the small-wins branch at `1c2f944`, the combined figures re-stamped
 one commit later, and the post-landing record pass that corrected the
 current-state docs; the landing tip's CI run read the projected figure
-back exactly). The Orca landing itself was the squash merge
+back exactly, and the read pass folded it into the record). The Orca
+landing itself was the squash merge
 `1b564f1` (PR #36, `v3.0.5` cut, its figures re-anchored by its docs-only
 stamp); the small-wins pass started from `9700ed1` the same day. Both
 records are in the banner above and in `docs/plan/BASELINE.md`. The prior reconciliation, 2026-11-23 against `docs/reconcile-tracker-2026-11-23` at
