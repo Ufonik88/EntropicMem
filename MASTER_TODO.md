@@ -621,6 +621,27 @@ points at.
 > notes). `load_features`' narrowing measured ~4 µs and stays backlog as
 > noise; the stopwords copy needs the owner to reverse a recorded
 > decision; the meta-store lifetime and the link batching stay backlog unmeasured.
+>
+> **2026-12-10, same day, on branch `small-wins-final`: two reds fixed and the
+> figures read pass folded into the record.** The branch (cut from the
+> audit-backlog tip) opened its first CI with `windows-import` red on
+> `BackupManager.restore` and all five test legs red on the figures guard.
+> (1) **`open_db` leaked the handle it made when a pragma failed** on a file
+> that is not a database, and the audit pass's read-only refactor had put that
+> open on the restore path: restore snapshots the damaged live database, gives
+> up on it and swaps a verified copy in, and Windows refuses to replace a file
+> while a handle is open on it, so the swap died with `WinError 5` (POSIX
+> renames an open file, which is why only `windows-import` saw it). The
+> connection now closes before the error leaves `open_db`, guarded portably by
+> `test_a_failed_open_closes_the_connection_it_made`; `windows-import` reads
+> 2062 passed, 26 skipped. (2) **The figures record was re-anchored** by the
+> recorder's derive mode (one new guard: 3432 / 2 / 2 CI-equivalent, CI
+> 3430 / 4 / 2 projected). Run `48591303679` on the branch head then read the
+> projection back exactly - `3430 passed, 4 skipped, 2 xfailed, 6 warnings in
+> 262.21s`, 13/13 jobs green - so the record re-anchors at the allowlist
+> commit `1cad4b8` with the CI figure **read**, not projected, and the run id
+> allowlisted in `tests/test_cited_shas.py` as an Actions id.
+> [`BASELINE.md`](docs/plan/BASELINE.md) is the record.
 
 
 
@@ -686,9 +707,12 @@ stop-state: what is done, the evidence, and the exact counts.
 
 ---
 
-**Last reconciled:** 2026-12-10, against branch `main` at `dc68d87` (the
-audit backlog closed: discoverability, hygiene and three measured perf
-wins, with the figures stamp one docs-only commit later; before them the
+**Last reconciled:** 2026-12-10, against branch `small-wins-final` at
+`1cad4b8` (the branch's CI fix and its figures read pass: `open_db` closes a
+failed open's handle, so `windows-import`'s restore swap stopped dying with
+`WinError 5`, and run `48591303679` read the projected CI figure back exactly,
+folding the read into the record at the allowlist commit; the branch rides
+the audit backlog closed at `dc68d87`). Before them the
 dashboard-schema and engine-open wins at `fe0741b`, the figures read
 pass at `7d24fdb`, and the small-wins landing at `69597d7`: the merge of
 `origin/main`'s v3.0.5 Orca landing into the small-wins branch at

@@ -1,5 +1,15 @@
 # EntropicMem: next steps (one chunk at a time)
 
+> **2026-12-10, latest: branch `small-wins-final` — the first CI reds are
+> fixed and the figures are read.** `open_db` now closes the connection it
+> made when a pragma fails; that leaked handle broke `BackupManager.restore`'s
+> swap with `WinError 5` on Windows, on exactly the damaged-store path restore
+> exists for. Run `48591303679` on the branch head is 13/13 green and its
+> `test (3.12)` leg read `3430 passed, 4 skipped, 2 xfailed` - the projection
+> exactly - so the record re-anchors at the allowlist commit `1cad4b8` with CI
+> **read**, not projected ([`BASELINE.md`](BASELINE.md) is the record). The
+> branch is not merged.
+>
 > **2026-12-10, last: the audit backlog is CLOSED on `main` at `dc68d87`**
 > (figures stamped one docs-only commit later; full log in
 > [docs/SMALL_WINS_PLAN.md](../SMALL_WINS_PLAN.md)). Implemented:

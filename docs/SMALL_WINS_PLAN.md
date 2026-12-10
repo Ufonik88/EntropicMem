@@ -266,3 +266,24 @@ Every remaining backlog entry was either implemented, measured, or refused with 
 
 **Not re-runnable on this box:** the privacy digest check (the digest list
 lives outside the repo and is absent here).
+
+## Branch follow-up (2026-12-10, `small-wins-final`)
+
+The branch's first CI run was red on two rows, both fixed on the branch and
+read back from the green run:
+
+- **`windows-import`: `BackupManager.restore` died with `WinError 5`.** The
+  audit pass moved the backup verifier's read-only opens onto `open_db`, and
+  `open_db` raised from the middle of its pragma set on a file that is not a
+  database without closing the connection it had made. The handle survived the
+  exception, and Windows refuses to replace a file while one is open on it, so
+  the snapshot swap failed on exactly the damaged-store path restore exists
+  for (POSIX renames an open file, which is why only Windows saw it). `open_db`
+  now closes before re-raising (`3870807`); one portable guard,
+  `test_a_failed_open_closes_the_connection_it_made`, proves the close.
+- **The figures guard**: re-recorded by the recorder's derive mode at the new
+  tree (one new guard), then read back from run `48591303679`'s `test (3.12)`
+  leg - `3430 passed, 4 skipped, 2 xfailed`, the projection exactly - so the
+  record re-anchors at the allowlist commit `1cad4b8` with CI **read**, not
+  projected. [`BASELINE.md`](plan/BASELINE.md) is the record. The branch is
+  not merged.
