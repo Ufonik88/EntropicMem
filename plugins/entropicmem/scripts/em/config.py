@@ -164,7 +164,10 @@ class MirrorConfig:
     """`mirror.*` — the v2 core-memory mirror (§3.3)."""
 
     builtin_memory: bool = True
-    background_review: bool = True
+    # Default-off, matching the provider's shipped SMART defaults. A typed
+    # True here would invert that gate the day this leaf is wired into the
+    # provider's flat config — the trap the small-wins audit found.
+    background_review: bool = False
 
 
 @dataclass
@@ -323,7 +326,7 @@ RULES: Mapping[str, Rule] = {
     "formation.max_llm_calls_per_hour": Rule("integer", "LLM calls per hour", "Budget for formation LLM calls.", minimum=0, maximum=10000),
     "formation.pending_ttl_days": Rule("integer", "Pending TTL (days)", "How long a pending candidate survives.", minimum=1, maximum=3650),
     "mirror.builtin_memory": Rule("bool", "Mirror builtin memory", "Mirror writes into Hermes' builtin memory."),
-    "mirror.background_review": Rule("bool", "Background review", "Let the background reviewer promote candidates."),
+    "mirror.background_review": Rule("bool", "Background review", "Also mirror built-in memory writes whose origin is background_review (default off)."),
     "jobs.run_in_primary": Rule("bool", "Jobs in primary", "Run background jobs in the primary process."),
     "jobs.run_in_cron": Rule("bool", "Jobs in cron", "Run background jobs from the cron worker."),
     "jobs.cron_budget_s": Rule("integer", "Cron budget (s)", "Wall-clock budget for one cron job run.", minimum=5, maximum=3600),

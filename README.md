@@ -221,7 +221,6 @@ plugins:
 | `guest_hidden_domains` | `["People", "Finance"]` | Domains never prefetched for guest users |
 | `allow_agent_consolidate` | `false` | Previously let the `entropicmem_consolidate` tool archive for real; the tool path previews only now (`entropicmem_review` → `consolidate_preview`), so the real consolidate stays CLI-only (`entropicmem consolidate --confirm`) |
 | `mirror.background_review` | `false` | Also mirror built-in `memory` writes whose origin is `background_review` |
-| `extraction_timeout` | `5.0` | Maximum seconds for background extraction per turn |
 | `decay_enabled` | `true` | Temporal decay scoring in recall |
 | `decay_half_life_days` | `90` | Half-life for memory decay |
 | `decay_floor` | `0.5` | Minimum decay factor; non-durable facts are never erased |

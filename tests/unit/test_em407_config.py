@@ -127,7 +127,7 @@ def test_defaults_are_appendix_a_with_em306_owning_the_tuned_numbers():
     assert cfg.formation.max_llm_calls_per_hour == 60
     assert cfg.formation.pending_ttl_days == 30
     assert cfg.mirror.builtin_memory is True
-    assert cfg.mirror.background_review is True
+    assert cfg.mirror.background_review is False  # shipped default-off; the typed model must not invert it
     assert cfg.jobs.run_in_primary is True
     assert cfg.jobs.run_in_cron is True
     assert cfg.jobs.cron_budget_s == 120
