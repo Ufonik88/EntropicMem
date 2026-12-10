@@ -45,10 +45,10 @@
 > suite-green tree: the version moved to `3.0.4`, the install lines and both
 > `iconUrl` pins moved to the new tag, tag `v3.0.4` sits at the landed tip, and
 > the release carries the workflow-built wheel and sdist. Every `test` leg read
-> the figure of record on the exact landed tree, and both catalog re-pin PRs
-> carry the new pin (one written reply is blocked by an upstream org's
-> OAuth-app write restriction; the re-pin commit on that PR's head is the
-> answer). The next chunk below is unchanged; PyPI publication needs the
+> the figure of record on the exact landed tree, and the Hermes catalog's
+> published entry now serves that pin (verified 2026-12-10: version 3.0.4 at
+> `f406ef4`); the OpenBot Apps PR `nightly-labs/openbot#21761` remains open
+> upstream. The next chunk below is unchanged; PyPI publication needs the
 > owner's account.
 
 > **2026-11-28: the multi-writer contradiction benchmark — LANDED on `main` as
