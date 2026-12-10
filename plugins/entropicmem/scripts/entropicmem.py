@@ -2226,6 +2226,7 @@ def cmd_doctor(args) -> int:
 
         home = hermes_home_path()
         sources = []
+        seen = []
         config_file = Path(home) / "config.yaml"
         if config_file.is_file():
             # Chunk 62: import by PATH, not by name — `_backend` lives at the
@@ -2239,9 +2240,38 @@ def cmd_doctor(args) -> int:
             backend = importlib.util.module_from_spec(spec)
             spec.loader.exec_module(backend)
             sources.append(backend.load_plugin_config(Path(home)))
-            detail = f"config at {config_file}"
-        else:
-            detail = "no config file (defaults stand)"
+            seen.append(f"config at {config_file}")
+        # Small wins Win 1 (2026-12-10): the provider merges three sources
+        # — host YAML, the dashboard's flat JSON, then the ENTROPICMEM_*
+        # path env (`em/provider/provider.py`, `_dashboard_config_source`
+        # / `_env_path_source`). Doctor judged only the YAML, so its
+        # config verdict and its embeddings section could certify a config
+        # serving never sees. Append the same two sources, in the same
+        # order, parsed fail-soft exactly as the provider parses them.
+        dashboard_file = Path(home) / "entropicmem" / "config.json"
+        if dashboard_file.is_file():
+            try:
+                dashboard = json.loads(
+                    dashboard_file.read_text(encoding="utf-8-sig")
+                )
+            except Exception:
+                dashboard = {}
+            if isinstance(dashboard, dict):
+                sources.append(dashboard)
+                seen.append(f"dashboard config at {dashboard_file}")
+        env_source = {
+            typed: os.environ[env]
+            for env, typed in (
+                ("ENTROPICMEM_VAULT_PATH", "paths.vault_path"),
+                ("ENTROPICMEM_MEMORY_DB", "paths.memory_db"),
+                ("ENTROPICMEM_INDEX_DB", "paths.index_db"),
+            )
+            if os.environ.get(env)
+        }
+        if env_source:
+            sources.append(env_source)
+            seen.append("ENTROPICMEM_* path env")
+        detail = "; ".join(seen) if seen else "no config file (defaults stand)"
         loaded = load_config(sources)
         if loaded.errors:
             checks.append(("FAIL", "config", f"{detail}: {len(loaded.errors)} invalid value(s)"))

@@ -310,3 +310,27 @@ def test_doctor_config_check_survives_a_missing_backend_module(tmp_path, monkeyp
     out = capsys.readouterr().out
     assert "config" in out
     assert "_backend" not in out, "the config check must not go blind on its own tree"
+
+
+# --- small wins (2026-12-10): doctor reads the provider's config sources -----
+
+
+def test_doctor_fails_on_an_invalid_dashboard_config_value(tmp_path, monkeypatch, capsys):
+    """Win 1: the dashboard's flat JSON is a provider config source, so an
+    invalid value there must FAIL doctor's config check — doctor previously
+    loaded only the host YAML and certified a config serving never sees."""
+    import json
+
+    import em_internal.vault as vault_module
+
+    home = tmp_path / "home"
+    dashboard = home / "entropicmem" / "config.json"
+    dashboard.parent.mkdir(parents=True)
+    dashboard.write_text(json.dumps({"gate.min_coverage": "banana"}), encoding="utf-8")
+    monkeypatch.setattr(vault_module, "hermes_home_path", lambda: home)
+    code = _run_cli(
+        capsys, monkeypatch, _upgrade_env(tmp_path, tmp_path / "memory.db"), "doctor"
+    )
+    out = capsys.readouterr().out
+    assert code == 1, "an invalid dashboard value must fail the config check"
+    assert "FAIL" in out and "config" in out

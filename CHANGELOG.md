@@ -8,6 +8,10 @@ All notable changes to EntropicMem are documented here. The format follows Keep 
 
 - **Optional Sentry error reporting for the MCP server, with no new dependency.** Setting `SENTRY_DSN` (plus optional `SENTRY_ENVIRONMENT` / `SENTRY_RELEASE`) now sends unhandled `tools/call`, other request-dispatch and startup exceptions to Sentry through `em/observability.py`, a stdlib Envelope-protocol client. It is off when the variable is unset, posts request-time errors from a daemon thread with a 5-second timeout so an unreachable Sentry cannot stall a tool call, and posts startup failures synchronously with a 3-second timeout because the process exits and would kill a daemon thread before delivery. It swallows every reporter failure and sends no tool arguments, results, environment values or DSN. `SETUP.md` §7 documents the env file; `tests/test_em_observability.py` guards DSN parsing, the envelope shape, the no-leak path and both hooks without a network, including a startup test that asserts the envelope arrives before `main()` returns. The 12 new guards move CI to **3397 / 4 / 2**.
 
+### Fixed
+
+- **`entropicmem doctor` now judges the config the provider actually serves.** The config check loaded only the host YAML, while the provider merges the dashboard's flat JSON and the `ENTROPICMEM_*` path env after it — so an invalid dashboard value, or an embeddings flag set in the dashboard panel, passed doctor while serving differed. Doctor now appends the same two sources in the same order, parsed fail-soft as the provider parses them, and names every source it read. Guarded by `test_doctor_fails_on_an_invalid_dashboard_config_value` in `tests/unit/test_em52_doctor_upgrade.py`.
+
 ## [3.0.4] - 2026-12-04
 
 The `v3.0.3` tag's content plus the landings that reached `main` after it (the
