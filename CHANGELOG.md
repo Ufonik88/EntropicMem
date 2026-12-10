@@ -3,16 +3,27 @@
 All notable changes to EntropicMem are documented here. The format follows Keep a Changelog.
 
 ## [Unreleased]
-
-### Added
-
-- **Optional Sentry error reporting for the MCP server, with no new dependency.** Setting `SENTRY_DSN` (plus optional `SENTRY_ENVIRONMENT` / `SENTRY_RELEASE`) now sends unhandled `tools/call`, other request-dispatch and startup exceptions to Sentry through `em/observability.py`, a stdlib Envelope-protocol client. It is off when the variable is unset, posts request-time errors from a daemon thread with a 5-second timeout so an unreachable Sentry cannot stall a tool call, and posts startup failures synchronously with a 3-second timeout because the process exits and would kill a daemon thread before delivery. It swallows every reporter failure and sends no tool arguments, results, environment values or DSN. `SETUP.md` §7 documents the env file; `tests/test_em_observability.py` guards DSN parsing, the envelope shape, the no-leak path and both hooks without a network, including a startup test that asserts the envelope arrives before `main()` returns. The 12 new guards move CI to **3397 / 4 / 2**.
-
 ### Fixed
 
 - **`entropicmem doctor` now judges the config the provider actually serves.** The config check loaded only the host YAML, while the provider merges the dashboard's flat JSON and the `ENTROPICMEM_*` path env after it — so an invalid dashboard value, or an embeddings flag set in the dashboard panel, passed doctor while serving differed. Doctor now appends the same two sources in the same order, parsed fail-soft as the provider parses them, and names every source it read. Guarded by `test_doctor_fails_on_an_invalid_dashboard_config_value` in `tests/unit/test_em52_doctor_upgrade.py`. CI **3402 / 4 / 2**, projected by the host-pin relation until the landing run is read.
 - **The typed `mirror.background_review` default no longer inverts the shipped gate.** The typed model defaulted it on while shipped behaviour is default-off; the leaf is inert today, so the fix changes no serving behaviour — it aligns the schema's generated default with reality (and the rule text now matches the README's semantics) so wiring the leaf later cannot silently flip the gate. README's dead `extraction_timeout` row (no such key in code) is removed.
 - **Upgrade guidance and current-state stamps tell the truth again.** `docs/UPGRADING.md` no longer sends upgraders to a raw `python -c` migrator snippet or lists `doctor` / `memory upgrade` as missing — both shipped with the release-readiness commands — and README, `docs/ARCHITECTURE.md` and `docs/CLI_REFERENCE.md` carry the real command count and the shipped subcommands (`security fix-permissions`, `audit verify`, `pending prune`, `import --trust-unverified`), with the CLI drift guard extended to pin the hero and architecture counts it used to miss.
+
+
+## [3.0.5] - 2026-12-09
+
+The release that makes EntropicMem installable in Orca ADE from a Git URL. The
+tag carries `orca-plugin.json` at the repository root, so Orca's plugin
+installer finds a manifest instead of failing on a missing one, and the plugin
+contributes the existing `entropicmem-mcp` stdio server to the agents Orca
+launches. No engine line changed; the engine, the vault format and the store
+are the same as 3.0.4. CI reads **3402 / 4 / 2** on the landed tree.
+
+### Added
+
+- **Orca ADE plugin: the repository now installs from Orca's Git URL field.** `orca-plugin.json` at the root declares one declarative MCP server, `uvx --from git+https://github.com/Ufonik88/EntropicMem@v3.0.5 entropicmem-mcp`, so the agents Orca launches get the same nine tools the OpenBot bridge exposes. The manifest, the 256×256 icon, the release-tag pin, the README section and `docs/ORCA.md` are guarded by four stdlib-only tests (`tests/unit/test_orca_plugin.py`). The plugin needs `uv` once because the package is not on PyPI, and the first launch builds the server from this repository. The version moves to 3.0.5 so the tag that carries the manifest is newer than `v3.0.4`; no engine line changed. The four manifest guards and the docs-link case `docs/ORCA.md` adds move CI to **3402 / 4 / 2**, read from the branch's own run.
+
+- **Optional Sentry error reporting for the MCP server, with no new dependency.** Setting `SENTRY_DSN` (plus optional `SENTRY_ENVIRONMENT` / `SENTRY_RELEASE`) now sends unhandled `tools/call`, other request-dispatch and startup exceptions to Sentry through `em/observability.py`, a stdlib Envelope-protocol client. It is off when the variable is unset, posts request-time errors from a daemon thread with a 5-second timeout so an unreachable Sentry cannot stall a tool call, and posts startup failures synchronously with a 3-second timeout because the process exits and would kill a daemon thread before delivery. It swallows every reporter failure and sends no tool arguments, results, environment values or DSN. `SETUP.md` §7 documents the env file; `tests/test_em_observability.py` guards DSN parsing, the envelope shape, the no-leak path and both hooks without a network, including a startup test that asserts the envelope arrives before `main()` returns. The 12 new guards move CI to **3397 / 4 / 2**.
 
 ## [3.0.4] - 2026-12-04
 

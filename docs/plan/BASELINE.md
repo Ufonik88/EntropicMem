@@ -34,19 +34,22 @@ other three.
 
 Read as at `2f8b044` (the small-wins docs record commit — the stamp is one commit later, docs-only, because the ancestry rule needs a stamp after the last suite-surface commit: three small-win cards — doctor dashboard-config parity with one new guard, the typed mirror default alignment moving its pin, and upgrade/current-state doc truth with three new drift pins — plus `docs/SMALL_WINS_PLAN.md`, whose docs-links case is the fifth new test; mutation checks red per win with hash-verified copy-restores). **The one measured leg is the CI-equivalent, 3404 / 2 / 2, reconciled by the pinned relations:** the full suite under CI's own install line ran on the box against this exact tree — **1 failed, 3403 passes, 2 skips, 2 xfails in 247.72s** — and the single red is the figures-guard read-as-at row this stamp resolves (the pre-stamp shape), so 3403 + 1 = 3404. The history agrees independently: the Sentry stamp's CI-equivalent was 3399 / 2 / 2 and this pass adds exactly **+5** — one doctor guard, three drift pins, one docs-links case — 3399 + 5 = 3404. bare / digest / 3.10 are derived by the measured +5 delta and the record carries `derived: true` with CI **3402 / 4 / 2**, **projected** by the host-pin relation — the branch has no read figure yet, so the landing run's `test (3.12)` leg reads it and a read pass replaces the projection.
 
-Read as at `92318b8` (the Sentry error reporting branch's fix commit — the
-branch adds `tests/test_em_observability.py`, so the ancestry rule needs a
-stamp after it; this docs-only re-anchor is that stamp). **The figures move
-by the branch's 12 new guards:** CI-equivalent **3399 / 2 / 2**, bare
-**3302 / 20 / 2**, digest **3303 / 19 / 2**, 3.10 **3399 / 2 / 2**, CI
-**3397 / 4 / 2** read from the branch run's `test (3.12)` job log
-(`3397 passed, 4 skipped, 2 xfailed`), the host-pin relation confirming the
-derived rows (`+12` on every leg over the `v3.0.4` stamp). The three local
-rows are derived from the measured CI-equivalent by the recorder's pinned
-relations rather than re-run: this box's suite is red on the same two
-figures guards mid-pass plus the two host-pin tests it passes and CI skips,
-and a second full local run adds ~18 minutes for rows that cannot disagree
-with the ladder.
+Read as at `1b564f1` (the squash merge that landed the Orca plugin as PR #36 —
+the merge touches `tests/` through the plugin's guards and the run-id
+allowlist, so the ancestry rule needs the docs-only stamp one commit later,
+and this is that stamp; the branch commits it replaced are cited by the
+landing record only as the squash). **The figures move by the branch's 5 new
+guards:** CI-equivalent **3404 / 2 / 2**, bare **3307 / 20 / 2**, digest
+**3308 / 19 / 2**, 3.10 **3404 / 2 / 2**, CI **3402 / 4 / 2** read from the
+branch run's `test (3.12)` job log (`3402 passed, 4 skipped, 2 xfailed`), the
+host-pin relation confirming the derived rows. The first stamp projected CI
+one pass low by counting only the four manifest guards and missing the
+docs-link case `docs/ORCA.md` adds; the branch's own run caught it, which is
+what the read-back exists for. The three local rows are derived from the
+recorded CI-equivalent by the recorder's pinned relations rather than re-run:
+this box's suite is red on the figures guards mid-stamp plus the two
+host-pin tests it passes and CI skips, and a second full local run adds
+~18 minutes for rows that cannot disagree with the ladder.
 
 Read as at the `v3.0.4` release-prep tip (re-anchored at the suite-green
 tree: the `v3.0.3` tag's figures stamp named the local release-prep branch tip,
