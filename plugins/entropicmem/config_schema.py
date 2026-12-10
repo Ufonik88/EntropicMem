@@ -58,6 +58,15 @@ CONFIG_SCHEMA = ProviderConfigSchema(
             group="Paths",
         ),
         ProviderField(
+            key="paths.index_db",
+            label="Index DB path",
+            kind=KIND_TEXT,
+            default="",
+            description="The SQLite search index (empty = under $HERMES_HOME/entropicmem).",
+            aliases=("index_db",),
+            group="Paths",
+        ),
+        ProviderField(
             key="scope.mode",
             label="Scoping mode",
             kind=KIND_SELECT,
@@ -171,6 +180,7 @@ CONFIG_SCHEMA = ProviderConfigSchema(
             kind=KIND_BOOL,
             default="False",
             description="Let the agent write core memory.",
+            aliases=("core_memory_writable",),
             group="Core",
         ),
         ProviderField(

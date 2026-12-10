@@ -522,3 +522,9 @@ def test_config_schema_aliases_carry_the_legacy_flat_names(monkeypatch):
     assert "core_inject_mode" in by_key["core.inject_mode"].aliases
     assert "embeddings_enabled" in by_key["embeddings.enabled"].aliases
     assert "prefetch_max_latency_ms" in by_key["prefetch.max_latency_ms"].aliases
+    # Small win (2026-12-10): every legacy flat name the loader maps is
+    # surfaced by the dashboard field that owns it.
+    assert "vault_path" in by_key["paths.vault_path"].aliases
+    assert "memory_db" in by_key["paths.memory_db"].aliases
+    assert "index_db" in by_key["paths.index_db"].aliases
+    assert "core_memory_writable" in by_key["core.writable_by_agent"].aliases

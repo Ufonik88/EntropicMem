@@ -650,6 +650,7 @@ def validate_values(values: Mapping[str, Any]) -> Tuple[Dict[str, Any], List[Con
 SCHEMA_KEYS: Tuple[str, ...] = (
     "paths.vault_path",
     "paths.memory_db",
+    "paths.index_db",
     "scope.mode",
     "scope.owner_user_ids",
     "scope.guest_hidden_domains",
