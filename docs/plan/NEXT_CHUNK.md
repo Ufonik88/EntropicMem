@@ -1,16 +1,18 @@
 # EntropicMem: next steps (one chunk at a time)
 
-> **2026-12-10: a small-wins pass is open in the working tree — plan first,
-> then three implementations.** The plan is
+> **2026-12-10: a small-wins pass is committed on its branch and merged
+> with main's v3.0.5 landing — plan first, then three implementations.**
+> The plan is
 > [docs/SMALL_WINS_PLAN.md](../SMALL_WINS_PLAN.md): (1) `doctor` reads the
 > dashboard config source the provider reads; (2) the typed
 > `mirror.background_review` default is aligned to the shipped off, and
 > README's dead `extraction_timeout` row is deleted; (3) `UPGRADING.md`
 > stops sending upgraders to a raw migrator snippet now that `doctor` and
 > `memory upgrade` ship, and the stale command-count/version stamps in
-> README and `docs/ARCHITECTURE.md` are corrected and pinned. Working-tree
-> and figures-stamped; the fast-forward merge to `main` follows green
-> CI on the exact tip. The embeddings flag stays OFF on its standing
+> README and `docs/ARCHITECTURE.md` are corrected and pinned. Merged
+> with `origin/main` (the v3.0.5 Orca landing) and combined-figures-
+> stamped on top; the fast-forward merge to `main` follows green CI on
+> the exact tip. The embeddings flag stays OFF on its standing
 > trigger. Each win test-first red→green, mutations red with
 > hash-verified copy-restores, targeted guards and ruff parity green,
 > and the full suite measured locally under CI's install line (the

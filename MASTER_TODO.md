@@ -655,12 +655,13 @@ stop-state: what is done, the evidence, and the exact counts.
 
 ---
 
-**Last reconciled:** 2026-12-10, against branch `main` at
-`1b564f1` (the squash merge that landed the Orca ADE plugin as PR #36 and cut
-`v3.0.5`; its figures record is re-anchored by the docs-only stamp one commit
-later, the shape the ancestry rule requires). The small-wins pass also started
-from `9700ed1` on 2026-12-10 and merges into this line here; its record is
-the banner above. The prior reconciliation, 2026-11-23 against `docs/reconcile-tracker-2026-11-23` at
+**Last reconciled:** 2026-12-10, against branch `small-wins-2026-12-10` at
+`1c2f944` (the merge of `origin/main`'s v3.0.5 Orca landing into the
+small-wins branch; the combined figures are re-stamped one commit later).
+The Orca landing itself was the squash merge `1b564f1` (PR #36, `v3.0.5`
+cut, its figures re-anchored by its docs-only stamp); the small-wins pass
+started from `9700ed1` the same day. Both records are in the banner above
+and in `docs/plan/BASELINE.md`. The prior reconciliation, 2026-11-23 against `docs/reconcile-tracker-2026-11-23` at
 `bf834de`, recorded the `main` tip after the OpenBot bridge's PR #22, W45
 coverage's PR #21 and the figures read pass's PR #23. The one before that,
 2026-11-22 against

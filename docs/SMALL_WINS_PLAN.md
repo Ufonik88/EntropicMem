@@ -2,7 +2,8 @@
 
 **Opened:** 2026-12-10, from a read-only audit of the tree at the 3.0.4-era tip.
 **Status:** the three selected wins below are committed on branch
-`small-wins-2026-12-10` (three cards, the record commit, and the figures
+`small-wins-2026-12-10` (three cards, the record and branch-stamp commits,
+the merge of `origin/main`'s v3.0.5 landing, and the combined figures
 stamp); the fast-forward merge to `main` follows green CI on the exact tip.
 A landing agent picks this up from the checklist at the end.
 **Standing constraints (unchanged):** the live embeddings flag stays **OFF**
@@ -185,4 +186,9 @@ checks, and anything not verified.
   reconciles to the stamped CI-equivalent (3403 + 1, and independently
   the prior record + 5 new tests), recorded with the recorder's derive
   mode and `docs/plan/BASELINE.md` re-stamped projected; the landing
-  CI run reads the projected figure back.
+  CI run reads the projected figure back. `origin/main` then moved (the
+  v3.0.5 Orca landing, PR #36, itself +5 with an identical stamp), so the
+  branch merged `origin/main`, resolved the five shared record files
+  keeping both landings' records, re-measured the merged tree (3 failed,
+  3406 passes — all three reds stamp-resolved), and re-stamped the
+  combined figures (the Orca record + 5).
