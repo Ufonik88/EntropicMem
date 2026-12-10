@@ -1,5 +1,13 @@
 # EntropicMem: next steps (one chunk at a time)
 
+> **2026-12-10, later: two more small wins from the audit backlog LANDED on
+> `main` at `fe0741b`** (the figures stamp one docs-only commit later). The
+> dashboard schema now carries `paths.index_db` and the
+> `core_memory_writable` alias; engine opens memoise `store_kind` and run the
+> v2 schema ladder once per store (measured `store_kind` 0.444 → 0.030 ms, a
+> full open 1.352 → 0.643 ms). Both test-first with byte-copy mutation checks
+> (3 and 4 classes red); the figures are in [`BASELINE.md`](BASELINE.md).
+>
 > **2026-12-10: the small-wins pass LANDED on `main` at `69597d7` (the
 > merge with main's v3.0.5 landing, 13/13 check-runs green on the exact
 > tip) — plan first, then three implementations.**

@@ -67,10 +67,11 @@ step instead of being shipped on a guess.
 
 Perf, hot path (measure before/after on the existing harnesses first):
 
-- Engine-open churn per prefetch: `store_kind` re-peeks the DB on every
-  `open_engine` (fresh read-only connect + master scan) bypassing the
-  cached `_v3_store()` probe; on v2, `MemoryEngine._init_schema` re-runs
-  per open. Cache by `(path, mtime_ns, size)`; in-process schema-init set.
+- **[DONE 2026-12-10, see the evidence log]** Engine-open churn per
+  prefetch: `store_kind` re-peeks the DB on every `open_engine` (fresh
+  read-only connect + master scan) bypassing the cached `_v3_store()`
+  probe; on v2, `MemoryEngine._init_schema` re-runs per open. Cache by
+  `(path, mtime_ns, size)`; in-process schema-init set.
 - Core-memory block re-read, re-screened and re-hashed on every prefetch;
   cache keyed by file stat (the identity-cache pattern already in-tree).
 - Triple `Store` open/close cycles per turn for meta writes in the
@@ -95,10 +96,11 @@ Perf, batch/write paths:
 
 Config and CLI discoverability:
 
-- Dashboard schema gaps: no `paths.index_db` field in `SCHEMA_KEYS` /
-  `config_schema.py` though the leaf exists and is consumed; and
-  `core.writable_by_agent` declares no legacy alias though the file's
-  promise and `LEGACY_KEY_MAP` carry `core_memory_writable`.
+- **[DONE 2026-12-10, see the evidence log]** Dashboard schema gaps: no
+  `paths.index_db` field in `SCHEMA_KEYS` / `config_schema.py` though the
+  leaf exists and is consumed; and `core.writable_by_agent` declares no
+  legacy alias though the file's promise and `LEGACY_KEY_MAP` carry
+  `core_memory_writable`.
 - `--check-deps` reports only the v2 sentence-transformers stack while
   doctor auto-selects fastembed first; `em_internal/embeddings.py` still
   says `entropicmem[semantic]` installs sentence-transformers (renamed to
@@ -201,3 +203,23 @@ checks, and anything not verified.
   keeping both landings' records, re-measured the merged tree (3 failed,
   3406 passes — all three reds stamp-resolved), and re-stamped the
   combined figures (the Orca record + 5).
+
+## Post-landing wins (2026-12-10, after the landing)
+
+The audit backlog's first two entries were implemented later the same day,
+each test-first and mutation-checked from byte copies:
+
+- **Dashboard schema gaps** (`97d9f98`): `paths.index_db` gained its
+  `config_schema.py` field and `SCHEMA_KEYS` entry (it was already consumed
+  by the loader), and `core.writable_by_agent` gained its
+  `core_memory_writable` legacy alias. The alias pin test now covers every
+  legacy name in `LEGACY_KEY_MAP`; three mutation classes red (field removed,
+  schema key removed, alias removed), each restored from a byte copy.
+- **Engine-open churn** (`fe0741b`): `store_kind` memoises per file
+  fingerprint (path, device, inode, db and WAL mtime/size), and the v2
+  schema ladder runs once per store per process, anchored to the `facts`
+  table. Measured on this box: `store_kind` 0.444 → 0.030 ms, a full
+  `open_engine` 1.352 → 0.643 ms. Four mutation classes red (memo lookup
+  removed, fingerprint dropped, ladder skip removed, anchor removed),
+  each restored from a byte copy. Refusals are not cached, and an in-place
+  migration at the same path is re-peeked - both pinned by tests.

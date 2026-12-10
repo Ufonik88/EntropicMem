@@ -595,6 +595,18 @@ points at.
 > master-todo, cited-shas, suite-figures, mirror lifecycle, the privacy
 > guard with its digest list in place — pass with ruff parity clean. The rest of the audit (per-turn perf churn, hygiene) is backlog in that
 > plan with a measure-first step.
+>
+> **2026-12-10, later: two more small wins from the same audit backlog landed
+> on `main` at `fe0741b`** (the figures stamp follows one docs-only commit
+> later). (1) **The dashboard schema now covers every path the loader maps:**
+> `paths.index_db` has its `config_schema.py` field and `SCHEMA_KEYS` entry,
+> and `core.writable_by_agent` carries its `core_memory_writable` alias.
+> (2) **Engine opens stop re-paying the schema peek and the v2 DDL ladder:**
+> `store_kind` memoises per file fingerprint and `MemoryEngine._init_schema`
+> runs once per store per process (measured on this box: `store_kind`
+> 0.444 → 0.030 ms, a full open 1.352 → 0.643 ms). Each win test-first,
+> mutation-checked from byte copies (3 and 4 mutation classes red), and the
+> figures re-stamped — [`BASELINE.md`](docs/plan/BASELINE.md) is the record.
 
 ---
 
@@ -658,12 +670,14 @@ stop-state: what is done, the evidence, and the exact counts.
 
 ---
 
-**Last reconciled:** 2026-12-10, against branch `main` at `69597d7` (the
-small-wins landing tip: the merge of `origin/main`'s v3.0.5 Orca landing
-into the small-wins branch at `1c2f944`, the combined figures re-stamped
-one commit later, and the post-landing record pass that corrected the
-current-state docs; the landing tip's CI run read the projected figure
-back exactly, and the read pass folded it into the record). The Orca
+**Last reconciled:** 2026-12-10, against branch `main` at `fe0741b` (the
+two post-landing small wins — the dashboard schema gaps and the
+engine-open memo — with the figures stamp one docs-only commit later;
+before them the small-wins landing at `69597d7`: the merge of
+`origin/main`'s v3.0.5 Orca landing into the small-wins branch at
+`1c2f944`, the combined figures re-stamped one commit later, and the
+post-landing record pass that corrected the current-state docs and folded
+the landing run's read figure into the record). The Orca
 landing itself was the squash merge
 `1b564f1` (PR #36, `v3.0.5` cut, its figures re-anchored by its docs-only
 stamp); the small-wins pass started from `9700ed1` the same day. Both
