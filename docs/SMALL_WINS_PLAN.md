@@ -223,3 +223,46 @@ each test-first and mutation-checked from byte copies:
   removed, fingerprint dropped, ladder skip removed, anchor removed),
   each restored from a byte copy. Refusals are not cached, and an in-place
   migration at the same path is re-peeked - both pinned by tests.
+
+## Closing the backlog (2026-12-10, second pass)
+
+Every remaining backlog entry was either implemented, measured, or refused with a reason.
+
+**Implemented (each test-first, byte-copy mutation checks):**
+
+- `--check-deps` (`0745a8c`): lists fastembed / sentence_transformers /
+  openai_compat from `SELECTION_ORDER` and names the `auto` pick; an endpoint
+  reads CONFIGURED, not INSTALLED. The stale `entropicmem[semantic]` header in
+  `em_internal/embeddings.py` corrected. 3 mutation classes red.
+- README's Known Limitations (`1b689e7`): split per store, F-004's v3
+  resolution stated, the prefetch gate and the unconsumed pool described as
+  the code has them, the unverified recall@5 figure dropped.
+- Seven dead helpers (`f8084cb`) and the third `chmod_posix` copy
+  (`cf54f7d`), both grep-verified repo-wide first.
+- `em/util/atomic.py` (`4b8cb9f`): one atomic writer parameterising mode /
+  fsync / newline; 8 tests, 5 mutation classes red. Five raw `mode=ro` opens
+  now go through `open_db(readonly=True)`, and `cmd_doctor` is split per
+  check with byte-identical output (diffed against a captured run). The
+  audit's `_tag_list` copies no longer exist in the tree.
+- Core-memory block cache, `escape_untrusted` memo, batched rebuild commits
+  (`b7bd860`): 7 mutation classes red; measured above.
+
+**Measured, then left in backlog (the plan's own measure-first rule):**
+
+- `load_features` narrow columns: `SELECT m.*` vs the nine needed columns on
+  5k rows / 100 ids measured 0.006 vs 0.003 ms - ~4 µs per retrieve. Noise;
+  a change would be churn.
+- `queue_prefetch`'s candidate pool: `candidate_pool()` is still unread
+  outside tests (checked in `prefetch_service.py`), but wiring it changes
+  dedup/generation semantics - its own card, as the plan says.
+- `EntityStore.link` batching, gate-coverage FTS reuse, the provider meta
+  store's lifetime: not measured in this pass; no change shipped on a guess.
+
+**Refused, needs the owner:**
+
+- The stopwords single source: the copy is a recorded deliberate decision
+  (the v3 tree must not import the v2 flat modules) and equality is already
+  pinned by a test. Reversing it is an owner call, not an agent one.
+
+**Not re-runnable on this box:** the privacy digest check (the digest list
+lives outside the repo and is absent here).
