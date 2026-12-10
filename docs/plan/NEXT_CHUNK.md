@@ -1,5 +1,18 @@
 # EntropicMem: next steps (one chunk at a time)
 
+> **2026-12-10, last: the audit backlog is CLOSED on `main` at `dc68d87`**
+> (figures stamped one docs-only commit later; full log in
+> [docs/SMALL_WINS_PLAN.md](../SMALL_WINS_PLAN.md)). Implemented:
+> `--check-deps` reports the real embeddings selection, the README limits
+> are per store and true, seven dead helpers and the third `chmod_posix`
+> copy deleted, one `em/util/atomic.py` writer, read-only opens through
+> `open_db`, `cmd_doctor` split per check (byte-identical output), and
+> three measured hot-path wins (core-memory cache, render memo, batched
+> rebuild commits). Measured and left as noise: `load_features`' column
+> narrowing (~4 µs). Refused: the stopwords single source (an owner call
+> reverses a recorded decision). Backlog unmeasured: the meta store's
+> lifetime, `EntityStore.link` batching, the gate-coverage FTS reuse.
+>
 > **2026-12-10, later: two more small wins from the audit backlog LANDED on
 > `main` at `fe0741b`** (the figures stamp one docs-only commit later). The
 > dashboard schema now carries `paths.index_db` and the

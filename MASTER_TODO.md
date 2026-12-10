@@ -607,6 +607,22 @@ points at.
 > 0.444 → 0.030 ms, a full open 1.352 → 0.643 ms). Each win test-first,
 > mutation-checked from byte copies (3 and 4 mutation classes red), and the
 > figures re-stamped — [`BASELINE.md`](docs/plan/BASELINE.md) is the record.
+>
+> **2026-12-10, later still: the audit backlog is closed.** On the owner's
+> "finish off the last of the small wins" the remaining entries were each
+> implemented, measured or refused with a reason
+> ([docs/SMALL_WINS_PLAN.md](docs/SMALL_WINS_PLAN.md) has the log):
+> `--check-deps` now reports the real embeddings selection; README's
+> limitations are per store and true; seven dead helpers and a third
+> `chmod_posix` copy are gone; one `em/util/atomic.py` writer, read-only
+> opens through `open_db`, and a per-check `cmd_doctor` with byte-identical
+> output; and three measured hot-path wins (the core-memory cache
+> ~1.4 ms/turn, the render memo, batched rebuild commits 675 → 551 ms/1k
+> notes). `load_features`' narrowing measured ~4 µs and stays backlog as
+> noise; the stopwords copy needs the owner to reverse a recorded
+> decision; the meta-store lifetime and the link batching stay backlog unmeasured.
+
+
 
 ---
 
@@ -670,10 +686,11 @@ stop-state: what is done, the evidence, and the exact counts.
 
 ---
 
-**Last reconciled:** 2026-12-10, against branch `main` at `fe0741b` (the
-two post-landing small wins — the dashboard schema gaps and the
-engine-open memo — with the figures stamp one docs-only commit later;
-before them the small-wins landing at `69597d7`: the merge of
+**Last reconciled:** 2026-12-10, against branch `main` at `dc68d87` (the
+audit backlog closed: discoverability, hygiene and three measured perf
+wins, with the figures stamp one docs-only commit later; before them the
+dashboard-schema and engine-open wins at `fe0741b`, the figures read
+pass at `7d24fdb`, and the small-wins landing at `69597d7`: the merge of
 `origin/main`'s v3.0.5 Orca landing into the small-wins branch at
 `1c2f944`, the combined figures re-stamped one commit later, and the
 post-landing record pass that corrected the current-state docs and folded

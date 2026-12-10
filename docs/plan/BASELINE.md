@@ -26,11 +26,13 @@ other three.
 
 | Environment | Command | Triple |
 |---|---|---|
-| **CI, `test` job, Python 3.12** (the figure of record) | `pytest -q tests/` | **3413 passed, 4 skipped, 2 xfailed** *(projected by the host-pin relation from the measured CI-equivalent below; the landing run's `test (3.12)` leg reads it and a read pass replaces the projection)* |
-| This box, bare (`.venv311`, no extras) | `pytest -q tests/` | **3318 passed, 20 skipped, 2 xfailed** |
-| This box, + the private digest list | `ENTROPICMEM_PRIVACY_DIGESTS_FILE=… pytest -q` | **3319 passed, 19 skipped, 2 xfailed** |
-| This box, CI-equivalent (`.venv` 3.12 + extras + digest) | `pytest -q tests/` | **3415 passed, 2 skipped, 2 xfailed** |
-| This box, Python 3.10 (`.venv310`, CI pins) | `pytest -q tests/` | **3415 passed, 2 skipped, 2 xfailed** |
+| **CI, `test` job, Python 3.12** (the figure of record) | `pytest -q tests/` | **3429 passed, 4 skipped, 2 xfailed** *(projected by the host-pin relation from the measured CI-equivalent below; the landing run's `test (3.12)` leg reads it and a read pass replaces the projection)* |
+| This box, bare (`.venv311`, no extras) | `pytest -q tests/` | **3334 passed, 20 skipped, 2 xfailed** |
+| This box, + the private digest list | `ENTROPICMEM_PRIVACY_DIGESTS_FILE=… pytest -q` | **3335 passed, 19 skipped, 2 xfailed** |
+| This box, CI-equivalent (`.venv` 3.12 + extras + digest) | `pytest -q tests/` | **3431 passed, 2 skipped, 2 xfailed** |
+| This box, Python 3.10 (`.venv310`, CI pins) | `pytest -q tests/` | **3431 passed, 2 skipped, 2 xfailed** |
+
+Read as at `dc68d87` (the fix that kept the pinned replace seam; the stamp is one commit later, docs-only). **The one measured leg is the CI-equivalent, 3431 / 2 / 2:** the full suite under CI's own install line and the private digest list ran on the box against this tree - **3430 passed, 1 failed, 2 skipped, 2 xfailed in 256.15s**, the single red being this stamp's own read-as-at guard - plus the 16 tests this branch adds (3 check-deps, 8 atomic-write, 3 core-memory cache, 1 render memo, 1 index batch). bare / digest / 3.10 are derived by the measured +16 delta and the record carries `derived: true` with CI **3429 / 4 / 2**, **projected** by the host-pin relation - the branch has no read figure yet, so the landing run's `test (3.12)` leg reads it and a read pass replaces the projection.
 
 Read as at `fe0741b` (the two post-landing small wins: the dashboard schema gaps `97d9f98` and the engine-open memo `fe0741b`; the stamp is one commit later, docs-only, because the ancestry rule needs a stamp after the last suite-surface commit). **The one measured leg is the CI-equivalent, 3415 / 2 / 2:** the full suite under CI's own install line and the private digest list ran on the box against this tree — **3415 passed, 2 skipped, 2 xfailed in 255.97s** — six more than the previous record (three store-kind tests, three v2-schema tests). bare / digest / 3.10 are derived by the measured +6 delta and the record carries `derived: true` with CI **3413 / 4 / 2**, **projected** by the host-pin relation — the branch has no read figure yet, so the landing run's `test (3.12)` leg reads it and a read pass replaces the projection.
 
@@ -647,12 +649,12 @@ its row shows the same four skips as CI.
 **The full bare → CI ladder** (the small-wins merge adds +5 passed at every leg over the Orca stamp; the measured ladder below carries the rest):
 
 ```
-bare          3318 / 20 / 2
+bare          3334 / 20 / 2
 + extras      +96 passed, −17 skipped   (fastapi/crypto/numpy files)
 + digest list +1 passed,  −1 skipped    (test_no_personal_data.py)
-= CI-equiv    3415 /  2 / 2
+= CI-equiv    3431 /  2 / 2
 − host pins   −2 passed,  +2 skipped    (the two hermes-agent tests skip in CI)
-= CI          3413 /  4 / 2   (projected by the host-pin relation)
+= CI          3429 /  4 / 2   (projected by the host-pin relation)
 ```
 
 ## Citing CI evidence — one trap
