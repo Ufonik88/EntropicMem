@@ -424,21 +424,15 @@ def test_concurrent_saves_use_private_temps_and_whole_file_last_writer_wins(tmp_
     config.write_text("memory:\n  provider: entropicmem\n", encoding="utf-8")
 
     barrier = threading.Barrier(2, timeout=10)
-    real_dump = yaml_mod.safe_dump
-
-    def dump_after_barrier(data, stream, **kw):
-        # Both writers have read the original by now; releasing them together
-        # overlaps the dumps, which is where a shared temp path would tear.
-        barrier.wait()
-        return real_dump(data, stream, **kw)
-
-    monkeypatch.setattr(yaml_mod, "safe_dump", dump_after_barrier)
 
     seen_temps: list[str] = []
     real_replace = Path.replace
 
     def recording_replace(self, target):
         seen_temps.append(Path(self).name)
+        # Both writers have their temp file written by now; releasing them
+        # together is where a shared temp path (or a torn file) would show.
+        barrier.wait()
         return real_replace(self, target)
 
     monkeypatch.setattr(Path, "replace", recording_replace)

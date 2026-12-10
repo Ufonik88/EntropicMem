@@ -67,7 +67,7 @@ def atomic_write(
         elif target.exists():
             # mkstemp creates 0600; keep whatever mode the file already had.
             chmod_posix(temp_name, target.stat().st_mode & 0o7777)
-        os.replace(temp_name, target)
+        Path(temp_name).replace(target)
     except BaseException:
         with contextlib.suppress(OSError):
             os.unlink(temp_name)
