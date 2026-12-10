@@ -334,3 +334,39 @@ def test_doctor_fails_on_an_invalid_dashboard_config_value(tmp_path, monkeypatch
     out = capsys.readouterr().out
     assert code == 1, "an invalid dashboard value must fail the config check"
     assert "FAIL" in out and "config" in out
+
+
+# --- small wins (2026-12-10): --check-deps reports what selection would use --
+
+
+def _check_deps_output(capsys, monkeypatch, *, installed: set, base_url: str = "") -> str:
+    import em.embeddings.backends as backends
+
+    monkeypatch.setattr(backends, "_module_available", lambda name: name in installed)
+    monkeypatch.delenv("ENTROPICMEM_EMBEDDINGS_BASE_URL", raising=False)
+    if base_url:
+        monkeypatch.setenv("ENTROPICMEM_EMBEDDINGS_BASE_URL", base_url)
+    monkeypatch.setattr(sys, "argv", ["entropicmem.py", "--check-deps"])
+    assert entropicmem.main() == 0
+    return capsys.readouterr().out
+
+
+def test_check_deps_reports_every_backend_and_the_auto_pick(capsys, monkeypatch):
+    """The v3 selection is fastembed -> sentence_transformers -> openai_compat;
+    `--check-deps` used to report only the v2 sentence-transformers flag."""
+    out = _check_deps_output(capsys, monkeypatch, installed={"fastembed"})
+    assert "fastembed" in out and "INSTALLED" in out
+    assert "sentence_transformers" in out
+    assert "openai_compat" in out
+    assert "auto would use: fastembed" in out
+
+
+def test_check_deps_names_the_second_choice_when_the_first_is_absent(capsys, monkeypatch):
+    out = _check_deps_output(capsys, monkeypatch, installed={"sentence_transformers"})
+    assert "auto would use: sentence_transformers" in out
+
+
+def test_check_deps_says_so_when_no_backend_is_available(capsys, monkeypatch):
+    out = _check_deps_output(capsys, monkeypatch, installed=set())
+    assert "auto would use: none" in out
+    assert "lexical" in out

@@ -1509,6 +1509,23 @@ def cmd_check_deps(args) -> int:
     print("[EntropicMem deps]")
     print(f"  Core:        OK (Python {sys.version_info.major}.{sys.version_info.minor}, stdlib)")
     print(f"  sentence-tf: {'INSTALLED' if EMBEDDER_AVAILABLE else 'NOT INSTALLED  -> semantic re-rank disabled'}")
+    # The v3 selection order, read from the module that makes the choice, so
+    # this report cannot drift from what `embeddings.backend: auto` does.
+    from em.embeddings.backends import SELECTION_ORDER, select_backend
+
+    chosen = select_backend("auto", env=dict(os.environ))
+    for name in SELECTION_ORDER:
+        present = select_backend(name, env=dict(os.environ)).name == name
+        if name == "openai_compat":  # an endpoint, not a package
+            state = "CONFIGURED" if present else "NOT CONFIGURED  -> set ENTROPICMEM_EMBEDDINGS_BASE_URL"
+        else:
+            state = "INSTALLED" if present else "NOT INSTALLED"
+        print(f"  {name + ':':<24}{state}")
+    if chosen.name == "none":
+        print("  auto would use: none  -> recall is lexical (install an optional extra, "
+              "or set ENTROPICMEM_EMBEDDINGS_BASE_URL)")
+    else:
+        print(f"  auto would use: {chosen.name}")
     has_graphviz = shutil.which("dot") is not None
     print(f"  graphviz:    {'INSTALLED' if has_graphviz else 'NOT INSTALLED  -> DOT export disabled'}")
     print(f"  Version:     {__version__}")

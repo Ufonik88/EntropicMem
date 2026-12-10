@@ -10,7 +10,9 @@ Provides:
 Graceful degradation: if sentence-transformers is not installed, all functions
 return None/empty and the engine falls back to FTS5-only search.
 
-Requires: `pip install entropicmem[semantic]` (sentence-transformers + numpy)
+Requires: `pip install entropicmem[semantic-st]` (sentence-transformers + numpy
++ scikit-learn). The `semantic` extra is the v3 default, fastembed (ONNX, no
+torch), and does not install sentence-transformers.
 """
 
 import os
