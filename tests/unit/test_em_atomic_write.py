@@ -36,9 +36,11 @@ def test_text_is_written_exactly_with_newline_empty(tmp_path):
 def test_the_default_newline_follows_open_semantics(tmp_path):
     target = tmp_path / "config.yaml"
     atomic_write(target, "a\nb\n")
-    assert target.read_bytes() == b"a\nb\n"  # os.linesep translation, as open() does
+    expected = f"a{os.linesep}b{os.linesep}".encode()
+    assert target.read_bytes() == expected  # os.linesep translation, as open() does
 
 
+@pytest.mark.skipif(os.name != "posix", reason="POSIX mode bits; the helper is best-effort elsewhere")
 def test_an_existing_targets_mode_is_preserved(tmp_path):
     target = tmp_path / "note.md"
     target.write_text("x", encoding="utf-8")
@@ -47,6 +49,7 @@ def test_an_existing_targets_mode_is_preserved(tmp_path):
     assert stat.S_IMODE(target.stat().st_mode) == 0o640
 
 
+@pytest.mark.skipif(os.name != "posix", reason="POSIX mode bits; the helper is best-effort elsewhere")
 def test_a_forced_mode_wins(tmp_path):
     target = tmp_path / "artefact.bin"
     target.write_bytes(b"x")
@@ -68,7 +71,9 @@ def test_a_failed_replace_leaves_no_debris_and_the_original(tmp_path, monkeypatc
     def broken(*a, **k):
         raise OSError("disk full")
 
-    monkeypatch.setattr(os, "replace", broken)
+    # Path.replace is the seam the helper uses (os.replace underneath);
+    # patching os.replace directly would only intercept it on 3.12+.
+    monkeypatch.setattr(Path, "replace", broken)
     with pytest.raises(OSError):
         atomic_write(target, "new text")
     assert target.read_text(encoding="utf-8") == "original"
