@@ -565,3 +565,62 @@ def _cli_env(td: str) -> dict:
         "--index-db", env["ENTROPICMEM_INDEX_DB"], **env,
     ).returncode == 0
     return env
+
+
+# ── (11) the v2 schema ladder runs once per store in a process ──────────────
+# Small win (2026-12-10): the provider opens the engine several times per turn,
+# and the whole MEMORY_SCHEMA script plus the ALTER probes ran on every open.
+
+
+def test_the_v2_schema_ladder_runs_once_per_store_in_a_process(tmp_path, monkeypatch):
+    db = tmp_path / "memory.db"
+    first = MemoryEngine(db)
+    first.close()
+
+    acquires = []
+    real = MemoryEngine._acquire_write_lock
+
+    def counting(self):
+        acquires.append(self.db_path)
+        return real(self)
+
+    monkeypatch.setattr(MemoryEngine, "_acquire_write_lock", counting)
+    second = MemoryEngine(db)
+    try:
+        assert acquires == [], "a second open of the same store must not re-run the ladder"
+    finally:
+        second.close()
+
+
+def test_a_recreated_v2_store_initialises_again(tmp_path):
+    db = tmp_path / "memory.db"
+    first = MemoryEngine(db)
+    first.close()
+    db.unlink()
+    second = MemoryEngine(db)
+    try:
+        tables = {
+            r[0]
+            for r in second.db.execute("SELECT name FROM sqlite_master WHERE type='table'")
+        }
+    finally:
+        second.close()
+    assert "facts" in tables, "a new file at an old path is a new store"
+
+
+def test_a_store_that_lost_its_facts_table_is_reinitialised(tmp_path):
+    """The skip is anchored to `facts`: same file identity, missing table, re-run."""
+    db = tmp_path / "memory.db"
+    first = MemoryEngine(db)
+    first.db.execute("DROP TABLE facts")
+    first.db.commit()
+    first.close()
+    second = MemoryEngine(db)
+    try:
+        tables = {
+            r[0]
+            for r in second.db.execute("SELECT name FROM sqlite_master WHERE type='table'")
+        }
+    finally:
+        second.close()
+    assert "facts" in tables

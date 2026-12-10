@@ -16,6 +16,7 @@ Rules: invented data only. The v2 fixture is always copied, never mutated in pla
 from __future__ import annotations
 
 import ast
+import os
 import shutil
 import sqlite3
 import sys
@@ -112,6 +113,67 @@ def test_a_versioned_store_without_the_v3_tables_is_refused(tmp_path):
         conn.close()
     with pytest.raises(StoreVersionError):
         store_kind(path)
+
+
+# --- the per-process memo (small win, 2026-12-10) -----------------------------
+#
+# The provider opens the engine several times per turn, and each open used to
+# pay a fresh read-only connection plus a sqlite_master scan to learn a fact
+# only a deliberate migration can change. The memo must never outlive the
+# store's identity or its write fingerprint.
+
+
+def test_store_kind_peeks_once_per_unchanged_store(tmp_path, monkeypatch):
+    import em.facade.select as select
+
+    path = v2_store(tmp_path)
+    calls = []
+    real = select._peek
+
+    def counting(p):
+        calls.append(str(p))
+        return real(p)
+
+    monkeypatch.setattr(select, "_peek", counting)
+    assert store_kind(path) == "v2"
+    assert store_kind(path) == "v2"
+    assert len(calls) == 1, "an unchanged store is peeked once"
+    st = path.stat()
+    os.utime(path, ns=(st.st_atime_ns, st.st_mtime_ns + 1_000_000))
+    assert store_kind(path) == "v2"
+    assert len(calls) == 2, "a touched store is re-peeked"
+
+
+def test_store_kind_sees_a_migration_at_the_same_path(tmp_path):
+    """The one dangerous staleness: a v2 store cut over in place."""
+    path = v2_store(tmp_path)
+    assert store_kind(path) == "v2"
+    store = Store(str(path))
+    try:
+        with store.writer() as conn:
+            migrate(conn)
+    finally:
+        store.close()
+    assert store_kind(path) == "v3", "the memo must not serve the pre-migration answer"
+
+
+def test_store_kind_does_not_cache_a_refusal(tmp_path):
+    path = v3_store(tmp_path)
+    conn = sqlite3.connect(path)
+    try:
+        conn.execute(f"PRAGMA user_version = {LATEST + 1}")
+        conn.commit()
+    finally:
+        conn.close()
+    with pytest.raises(StoreVersionError):
+        store_kind(path)
+    conn = sqlite3.connect(path)
+    try:
+        conn.execute(f"PRAGMA user_version = {LATEST}")
+        conn.commit()
+    finally:
+        conn.close()
+    assert store_kind(path) == "v3", "a refusal is not an answer to memoise"
 
 
 # --- the selector -------------------------------------------------------------

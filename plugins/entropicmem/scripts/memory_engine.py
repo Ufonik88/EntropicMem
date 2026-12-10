@@ -30,6 +30,14 @@ from em.store.locking import FileLock  # EM-202: portable lock (was fcntl)
 from em_internal.vault import derive_title  # naming convention helper (stdlib-only, acyclic)
 from stopwords import STOPWORDS  # English stopword set for the FTS builder
 
+#: Stores whose v2 schema ladder has already run in this process, keyed by
+#: (resolved path, device, inode). The ladder is idempotent DDL, but the
+#: provider opens the engine several times per turn and re-ran the whole
+#: MEMORY_SCHEMA script plus the ALTER probes on every open. The skip is
+#: anchored to the store's ``facts`` table, so a recreated file at an old path
+#: initialises again even if the filesystem reuses the inode.
+_V2_SCHEMA_READY: Set[Tuple[str, int, int]] = set()
+
 logger = logging.getLogger(__name__)
 
 # ── shared FTS5 query building (memory_engine + index + retrieval) ───────────
@@ -624,6 +632,19 @@ class MemoryEngine:
         return row is not None
 
     def _init_schema(self) -> None:
+        try:
+            st = self.db_path.stat()
+            schema_key: Optional[Tuple[str, int, int]] = (
+                str(self.db_path), st.st_dev, st.st_ino
+            )
+        except OSError:
+            schema_key = None
+        if schema_key is not None and schema_key in _V2_SCHEMA_READY:
+            anchored = self.db.execute(
+                "SELECT 1 FROM sqlite_master WHERE type='table' AND name='facts'"
+            ).fetchone()
+            if anchored is not None:
+                return
         self._acquire_write_lock()
         try:
             self.db.executescript(MEMORY_SCHEMA)
@@ -706,6 +727,8 @@ class MemoryEngine:
             self.db.commit()
         finally:
             self._release_write_lock()
+        if schema_key is not None:
+            _V2_SCHEMA_READY.add(schema_key)
 
     def _rebuild_fts(self) -> None:
         """Rebuild the FTS5 index from the facts table (I2: DB error recovery)."""

@@ -28,7 +28,7 @@ from __future__ import annotations
 
 import sqlite3
 from pathlib import Path
-from typing import Any, Optional, Union
+from typing import Any, Dict, Optional, Tuple, Union
 
 from ..store.migrations import LATEST
 from ..store.types import Scope
@@ -37,6 +37,31 @@ __all__ = ["StoreVersionError", "open_engine", "store_kind"]
 
 V2 = "v2"
 V3 = "v3"
+
+#: Per-process memo of ``store_kind`` answers, keyed by the store file's
+#: identity and write fingerprint (path, device, inode, mtime, size, and the
+#: WAL's mtime/size when present). The provider opens the engine several times
+#: per turn, and each open used to pay a fresh read-only connection plus a
+#: ``sqlite_master`` scan to learn a fact only a deliberate migration changes.
+#: Any change to the file (or its uncheckpointed WAL) misses; the dict is
+#: capped so a long-lived process cannot grow it without bound.
+_KIND_CACHE: Dict[Tuple[Any, ...], str] = {}
+_KIND_CACHE_MAX = 16
+
+
+def _kind_key(path: Path) -> Optional[Tuple[Any, ...]]:
+    """The fingerprint a memoised kind is valid for, or None if it cannot be read."""
+    try:
+        st = path.stat()
+        wal = path.with_name(path.name + "-wal")
+        try:
+            wst = wal.stat()
+            wal_part: Any = (wst.st_mtime_ns, wst.st_size)
+        except OSError:
+            wal_part = None
+        return (str(path.resolve()), st.st_dev, st.st_ino, st.st_mtime_ns, st.st_size, wal_part)
+    except OSError:
+        return None
 
 
 class StoreVersionError(RuntimeError):
@@ -54,6 +79,12 @@ def store_kind(db_path: Union[Path, str]) -> str:
     if not path.is_file():
         return V2
 
+    key = _kind_key(path)
+    if key is not None:
+        memo = _KIND_CACHE.get(key)
+        if memo is not None:
+            return memo
+
     version, tables = _peek(path)
     if version > LATEST:
         raise StoreVersionError(
@@ -61,13 +92,19 @@ def store_kind(db_path: Union[Path, str]) -> str:
             f"(latest={LATEST}); refusing to open it"
         )
     if version == 0:
-        return V2
-    if "memories" not in tables:
+        kind = V2
+    elif "memories" not in tables:
         raise StoreVersionError(
             f"{path} reports user_version={version} but has no v3 `memories` table; "
             "it is not an EntropicMem v3 store"
         )
-    return V3
+    else:
+        kind = V3
+    if key is not None:
+        if len(_KIND_CACHE) >= _KIND_CACHE_MAX:
+            _KIND_CACHE.pop(next(iter(_KIND_CACHE)))
+        _KIND_CACHE[key] = kind
+    return kind
 
 
 def _peek(path: Path) -> tuple[int, set[str]]:
