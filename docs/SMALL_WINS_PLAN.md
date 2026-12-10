@@ -1,11 +1,16 @@
 # Small wins — audit backlog and the three implemented fixes
 
 **Opened:** 2026-12-10, from a read-only audit of the tree at the 3.0.4-era tip.
-**Status:** the three selected wins below are committed on branch
-`small-wins-2026-12-10` (three cards, the record and branch-stamp commits,
-the merge of `origin/main`'s v3.0.5 landing, and the combined figures
-stamp); the fast-forward merge to `main` follows green CI on the exact tip.
-A landing agent picks this up from the checklist at the end.
+**Status:** LANDED on `main` at `69597d7` (2026-12-10: three cards, the
+record and branch-stamp commits, the merge of `origin/main`'s v3.0.5 landing,
+and the combined figures stamp, fast-forwarded after 13/13 check-runs went
+green on the exact tip; the branch is retired). The landing run's
+`test (3.12)` leg read the host-pin projection back exactly, so no figure
+moved; the record stays marked projected until the formal read pass rides
+the next figures-moving card (citing a new run id needs an allowlist entry
+in `tests/`). The landing checklist at the end is closed except the
+privacy item, which could not be re-run on this box (the digest list is
+absent; see the item).
 **Standing constraints (unchanged):** the live embeddings flag stays **OFF**
 (supermemory ruling; the flip is the owner's standing trigger, never an
 agent act), the live store is never written by tests, no
@@ -139,11 +144,15 @@ Hygiene:
       run's 3.12 leg is read.
 - [x] Document control finished: `MASTER_TODO.md`,
       `docs/plan/REMAINING_PLAN.md`, `docs/plan/NEXT_CHUNK.md` describe
-      committed vs landed honestly (branch-committed and stamped here;
-      `main` follows only after green CI on this exact tip).
+      committed vs landed honestly (landed on `main` at `69597d7` after
+      13/13 green check-runs on the exact tip).
 - [ ] Privacy check on changed files before any push (repo rule 4);
       tests ran with `ENTROPICMEM_MEMORY_DB`, `ENTROPICMEM_VAULT_PATH`
-      and `ENTROPICMEM_INDEX_DB` unset in the caller's env.
+      and `ENTROPICMEM_INDEX_DB` unset in the caller's env. **Not
+      re-runnable on this box after the landing:** the digest list lives
+      outside the repo and is absent here, so the privacy test skips; the
+      landed tip's full CI matrix (and `identity-guard`) was green, which
+      is the check the repo can still make.
 
 ## Evidence log
 

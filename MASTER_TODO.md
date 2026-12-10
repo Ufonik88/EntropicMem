@@ -581,9 +581,12 @@ points at.
 > dashboard-config parity; Win 2, the typed mirror default aligned to
 > shipped behaviour; Win 3, upgrade-path and current-state doc truth,
 > including the drift guard's blind spots. The implementations are in the
-> committed on branch `small-wins-2026-12-10` (three cards, the record
-> commit, and the figures stamp); the fast-forward merge to `main`
-> follows green CI on the exact tip. The embeddings flag stays OFF on
+> LANDED on `main` at `69597d7` (three cards, the record commit, the
+> figures stamp, the merge of `origin/main`'s v3.0.5 landing, and the
+> combined re-stamp; 13/13 check-runs green on the exact tip, branch
+> retired), and the landing run read the projected CI figure back
+> exactly (BASELINE is the record; the formal read pass rides the next
+> figures-moving card). The embeddings flag stays OFF on
 > its standing trigger and the live store is untouched. Each win was
 > test-first (red before its fix, red again under a copy-restored
 > mutation); the full suite was measured locally under CI's install
@@ -655,13 +658,15 @@ stop-state: what is done, the evidence, and the exact counts.
 
 ---
 
-**Last reconciled:** 2026-12-10, against branch `small-wins-2026-12-10` at
-`1c2f944` (the merge of `origin/main`'s v3.0.5 Orca landing into the
-small-wins branch; the combined figures are re-stamped one commit later).
-The Orca landing itself was the squash merge `1b564f1` (PR #36, `v3.0.5`
-cut, its figures re-anchored by its docs-only stamp); the small-wins pass
-started from `9700ed1` the same day. Both records are in the banner above
-and in `docs/plan/BASELINE.md`. The prior reconciliation, 2026-11-23 against `docs/reconcile-tracker-2026-11-23` at
+**Last reconciled:** 2026-12-10, against branch `main` at `69597d7` (the
+small-wins landing tip: the merge of `origin/main`'s v3.0.5 Orca landing
+into the small-wins branch at `1c2f944`, the combined figures re-stamped
+one commit later, and the post-landing record pass that corrected the
+current-state docs; the landing tip's CI run read the projected figure
+back exactly). The Orca landing itself was the squash merge
+`1b564f1` (PR #36, `v3.0.5` cut, its figures re-anchored by its docs-only
+stamp); the small-wins pass started from `9700ed1` the same day. Both
+records are in the banner above and in `docs/plan/BASELINE.md`. The prior reconciliation, 2026-11-23 against `docs/reconcile-tracker-2026-11-23` at
 `bf834de`, recorded the `main` tip after the OpenBot bridge's PR #22, W45
 coverage's PR #21 and the figures read pass's PR #23. The one before that,
 2026-11-22 against

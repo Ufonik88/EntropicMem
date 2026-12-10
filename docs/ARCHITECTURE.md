@@ -30,7 +30,7 @@ All engine code lives under `plugins/entropicmem/scripts/`, inside the plugin di
 
 ## The v3 storage core (`em/`, on `main`, not live yet)
 
-The 3.0.4 line on `main` carries a second, stdlib-only package under
+The 3.0.5 line on `main` carries a second, stdlib-only package under
 `plugins/entropicmem/scripts/em/`, with its own schema and migrations. It is
 wired into the plugin through the facade: `em.facade.select.open_engine`
 routes by store schema, so a v3 store is served by `V3Engine` over
@@ -78,7 +78,7 @@ The v3 store is not live. `entropicmem worker run` and the migration commands
 refuse any path outside a test tree unless `ENTROPICMEM_ALLOW_LIVE_MIGRATION=1`
 is set, and the cutover is the owner's call.
 
-**Where this sits in the plan:** the released line is 3.0.4 on `main` (catalog-pinned); the 2.8.x line remains on `release/2.8.x` for its users. What is built, what is next, and the rules for changing either, live in [`plan/REMAINING_PLAN.md`](plan/REMAINING_PLAN.md) (§2 is the state, §11 is the cold-start page) and [`plan/NEXT_CHUNK.md`](plan/NEXT_CHUNK.md), which holds exactly one chunk ahead.
+**Where this sits in the plan:** the released line is 3.0.5 on `main` (GitHub release; the Hermes catalog still pins 3.0.4 until a re-pin lands); the 2.8.x line remains on `release/2.8.x` for its users. What is built, what is next, and the rules for changing either, live in [`plan/REMAINING_PLAN.md`](plan/REMAINING_PLAN.md) (§2 is the state, §11 is the cold-start page) and [`plan/NEXT_CHUNK.md`](plan/NEXT_CHUNK.md), which holds exactly one chunk ahead.
 
 ## Storage layout
 
