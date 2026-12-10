@@ -1,0 +1,180 @@
+# Small wins — audit backlog and the three implemented fixes
+
+**Opened:** 2026-12-10, from a read-only audit of the tree at the 3.0.4-era tip.
+**Status:** the three selected wins below are implemented in the working tree —
+not committed, not pushed, no CI run yet. A landing agent picks this up from the
+checklist at the end.
+**Standing constraints (unchanged):** the live embeddings flag stays **OFF**
+(supermemory ruling; the flip is the owner's standing trigger, never an
+agent act), the live store is never written by tests, no
+`provides_tools`/`provides_hooks` change (release-gated), and intentional
+v2/v3 duplication (shadow/cutover machinery, the pinned stopwords copy,
+spec-vs-calibrated gate defaults) is not a defect.
+
+Selection rule: impact × certainty ÷ risk. The three chosen wins are each
+evidence-verified, small, and testable today; the perf items are real but
+their estimates are unmeasured, so they stay backlog with a "measure first"
+step instead of being shipped on a guess.
+
+## The three implemented wins
+
+- [x] **Win 1 — `doctor` sees the whole config the provider sees.**
+  The provider loads host YAML, then dashboard JSON, then env paths
+  (`plugins/entropicmem/scripts/em/provider/provider.py`, `_dashboard_config_source`
+  and `_env_path_source`); `cmd_doctor` loaded only the YAML
+  (`plugins/entropicmem/scripts/entropicmem.py`, config block), so its
+  config FAIL/PASS and its embeddings verdict could certify a config that
+  serving never sees. Fix: doctor appends the same dashboard JSON source
+  (`$HERMES_HOME/entropicmem/config.json`, parsed fail-soft exactly as the
+  provider does) and the same env-path source, in the provider's order.
+  Test: an invalid value that exists only in the dashboard file must make
+  doctor FAIL the config check (red before the fix).
+- [x] **Win 2 — the typed mirror default stops lying, and a dead config row goes.**
+  `mirror.background_review` defaults to `True` in the typed model
+  (`plugins/entropicmem/scripts/em/config.py`, `MirrorConfig`) while shipped
+  behaviour is default-off (provider SMART defaults; README agrees). The
+  typed leaf is inert today, so this changes no serving behaviour — it
+  aligns the schema's generated default with reality and removes the trap
+  where wiring the leaf later silently inverts the default. The rule
+  description is corrected to the README's semantics (mirroring built-in
+  writes whose origin is `background_review`), the pin in
+  `tests/unit/test_em407_config.py` moves deliberately `True → False`, and
+  README's `extraction_timeout` row (zero hits in `plugins/` or `tests/`)
+  is deleted. Test: the updated pin is red before the fix, green after.
+- [x] **Win 3 — the upgrade path and current-state stamps tell the truth.**
+  `docs/UPGRADING.md` sent upgraders to a raw `python -c` migrator snippet
+  and listed `doctor` / `memory upgrade` as missing — both shipped in
+  chunk 52 (`plugins/entropicmem/scripts/em/cli/parser.py`). The snippet is
+  replaced with the real commands and the false "known gaps" go. Same
+  pass: README hero count (36 → the real count), `docs/ARCHITECTURE.md`
+  stale stamps (command count, `3.0.0.dev0` / "not wired in", migration
+  range, released line), README's command table (add `doctor`, `memory
+  upgrade`), and `docs/CLI_REFERENCE.md` rows for shipped subcommands
+  (`security fix-permissions`, `audit verify`, `pending prune`,
+  `import --trust-unverified`). The drift guard
+  (`tests/test_cli_reference_drift.py`) is extended to pin the README hero
+  form and the ARCHITECTURE count, which its `top-level commands` regex
+  previously missed. Tests red before the doc fixes, green after.
+
+## Backlog — the rest of the audit (not implemented here)
+
+Perf, hot path (measure before/after on the existing harnesses first):
+
+- Engine-open churn per prefetch: `store_kind` re-peeks the DB on every
+  `open_engine` (fresh read-only connect + master scan) bypassing the
+  cached `_v3_store()` probe; on v2, `MemoryEngine._init_schema` re-runs
+  per open. Cache by `(path, mtime_ns, size)`; in-process schema-init set.
+- Core-memory block re-read, re-screened and re-hashed on every prefetch;
+  cache keyed by file stat (the identity-cache pattern already in-tree).
+- Triple `Store` open/close cycles per turn for meta writes in the
+  provider; one lazy provider-owned meta store, closed at shutdown.
+- `load_features` fetching `SELECT m.*` (content included) for features
+  that need nine columns; narrow the column lists (zero behaviour change),
+  then optionally one shared fetch in `retrieve`.
+- Packer re-rendering/re-escaping per trial: bounded cache on the pure
+  `escape_untrusted` (`em/provider/render.py`).
+- Gate coverage rebuilding a throwaway in-memory FTS index per retrieve.
+- `queue_prefetch`'s async candidate pool has no reader in `plugins/`
+  (only its topic-state side effect is consumed) — wiring it touches
+  dedup/generation semantics; it needs its own card, not a micro-fix.
+
+Perf, batch/write paths:
+
+- Vault index refresh commits per note (~5k commits on a full rebuild);
+  add a batch-commit mode. `_rebuild_edges` re-reads files whose bodies
+  are already in `notes_fts`.
+- `EntityStore.link` per-gram SELECT loop plus a double content scan;
+  one batched probe and one scan.
+
+Config and CLI discoverability:
+
+- Dashboard schema gaps: no `paths.index_db` field in `SCHEMA_KEYS` /
+  `config_schema.py` though the leaf exists and is consumed; and
+  `core.writable_by_agent` declares no legacy alias though the file's
+  promise and `LEGACY_KEY_MAP` carry `core_memory_writable`.
+- `--check-deps` reports only the v2 sentence-transformers stack while
+  doctor auto-selects fastembed first; `em_internal/embeddings.py` still
+  says `entropicmem[semantic]` installs sentence-transformers (renamed to
+  `semantic-st` in `pyproject.toml`).
+- README "Known Limitations (2.8.x)" contradicts itself and the v3 line;
+  retitle and split v2-store vs v3-store per bullet.
+
+Hygiene:
+
+- Seven grep-verified dead functions in `plugins/` (CLI validators,
+  `scan_fact_content`, `delete_links_for_note`, `embed_batch`,
+  `with_content`, `iter_leaf_keys`) — delete after an import check.
+- `chmod_posix` implemented three times; use `em/util/fsperm.py` everywhere.
+- One `_tag_list()` for the facade's three copies; one atomic-write
+  helper in `em/util/` (parameterising mode/fsync faithfully); route
+  read-only opens through `open_db(readonly=True)`; split `cmd_doctor`
+  into per-check helpers.
+- Stopwords single source of truth — only by explicitly reversing the
+  recorded copy decision (equality is already pinned by test).
+
+## Landing checklist (for the next agent)
+
+- [x] Tests were written first and seen red for the right reason (see the
+      evidence notes appended per win below as they complete).
+- [x] Mutation checks from byte copies, never `git checkout` (repo rule):
+      doctor's dashboard source removed → Win 1 test red; mirror default
+      reverted → Win 2 pin red; a stated command count moved → Win 3
+      drift tests red. Hash-verify each restore.
+- [ ] One card per commit with a CHANGELOG line under `[Unreleased]`
+      (present in the working tree; copy it onto the commits when landing).
+- [x] Targeted guards green in the working tree: doctor/config/drift/
+      docs-links/master-todo/cited-shas/suite-figures/mirror-lifecycle,
+      the privacy guard with the digest list in place, and a ruff parity
+      run (CI pins `ruff==0.16.2`; see `docs/plan/REMAINING_PLAN.md` §11
+      for the throwaway-venv recipe). The full suite was **not** run.
+- [ ] Figures re-stamp at landing: new tests and the new docs-links case
+      for this page move the triples; measure one leg and re-record with
+      `scripts/record_suite_figures.py` per `docs/plan/BASELINE.md`
+      (the record is the one source; plan pages state no figure).
+- [ ] Document control finished: `MASTER_TODO.md`,
+      `docs/plan/REMAINING_PLAN.md`, `docs/plan/NEXT_CHUNK.md` describe
+      committed vs landed honestly (this pass is working-tree only until
+      someone commits it).
+- [ ] Privacy check on changed files before any push (repo rule 4);
+      tests ran with `ENTROPICMEM_MEMORY_DB`, `ENTROPICMEM_VAULT_PATH`
+      and `ENTROPICMEM_INDEX_DB` unset in the caller's env.
+
+## Evidence log
+
+Appended as each win completes: test names, red→green runs, mutation
+checks, and anything not verified.
+
+- **Win 1** (`test_doctor_fails_on_an_invalid_dashboard_config_value`,
+  `tests/unit/test_em52_doctor_upgrade.py`): red before the fix (doctor
+  exited 0 — the dashboard source was never read), green after.
+  Mutation: replacing the dashboard `sources.append` with a pass made
+  the test red again; restored from a byte copy, hash-verified, caches
+  purged. Doctor now also appends the provider's `ENTROPICMEM_*` path
+  source; the detail line names every source read. Malformed or
+  non-object dashboard JSON stays fail-soft, exactly as the provider
+  treats it.
+- **Win 2** (`test_defaults_are_appendix_a_with_em306_owning_the_tuned_numbers`,
+  `tests/unit/test_em407_config.py`): pin moved `True → False` first —
+  red (`True is False`), green after the typed default flip. Mutation:
+  default reverted to `True` → pin red; copy-restored, hash-verified.
+  No serving behaviour change (the leaf remains inert in the provider;
+  `tests/test_mirror_lifecycle.py` still passes). README's
+  `extraction_timeout` row deleted (grep-verified zero code hits).
+- **Win 3** (`tests/test_cli_reference_drift.py`): three new pins —
+  ARCHITECTURE count, README hero count, pyproject description count.
+  Red before the doc fixes (hero and architecture both understated the
+  real count), green after. Mutations: hero and architecture counts
+  each moved back → their pins red; copy-restored, hash-verified.
+  `docs/UPGRADING.md`, `docs/ARCHITECTURE.md`, `docs/CLI_REFERENCE.md`
+  and README's command table updated as listed under Win 3.
+- **Guards run in the working tree** (throwaway venv, CI-pinned pytest,
+  caller env scrubbed of `ENTROPICMEM_*` paths): the doctor, typed
+  config, drift, mirror-lifecycle, docs-links, master-todo,
+  cited-shas and suite-figures files — all passing together; the
+  privacy guard passes with the digest list pointed at in place;
+  `ruff==0.16.2` parity clean over `skills/ plugins/ scripts/ tests/
+  benchmarks/ evals/`. The plan page itself is staged (`git add`) so
+  the docs-links guard sees it as git-known; everything else is
+  unstaged working-tree change, **not committed, not pushed**, and the
+  full suite was not run — its figures re-stamp is the landing step
+  above.

@@ -574,6 +574,23 @@ points at.
 > initialize; reversible) — taken only on his specific word, never the
 > general delegation; on it, the 72-hour window opens and Hermes's host runs
 > the collection under the declared rules.
+>
+> **2026-12-10: the owner asked for the three biggest small wins from a
+> read-only audit — a tracked plan, then the implementations.** The plan is
+> [docs/SMALL_WINS_PLAN.md](docs/SMALL_WINS_PLAN.md): Win 1, doctor
+> dashboard-config parity; Win 2, the typed mirror default aligned to
+> shipped behaviour; Win 3, upgrade-path and current-state doc truth,
+> including the drift guard's blind spots. The implementations are in the
+> working tree only — not committed, not pushed, no CI run; the embeddings
+> flag stays OFF on its standing trigger and the live store is untouched.
+> Each win was test-first (red before its fix, red again under a
+> copy-restored mutation), and the targeted guards — doctor, typed
+> config, drift, docs-links, master-todo, cited-shas, suite-figures,
+> mirror lifecycle, the privacy guard with its digest list in place —
+> pass in the working tree with ruff parity clean; the full suite was
+> not run, and its figures re-stamp belongs to the landing, per the
+> plan. The rest of the audit (per-turn perf churn, hygiene) is backlog in that
+> plan with a measure-first step.
 
 ---
 
@@ -637,9 +654,11 @@ stop-state: what is done, the evidence, and the exact counts.
 
 ---
 
-**Last reconciled:** 2026-11-23, against branch `docs/reconcile-tracker-2026-11-23` at
-`bf834de` (the `main` tip after the OpenBot bridge's PR #22, W45 coverage's PR #21
-and the figures read pass's PR #23). The prior reconciliation, 2026-11-22 against
+**Last reconciled:** 2026-12-10, against branch `Ufonik88/EntropicMem` at
+`9700ed1` (the tip the small-wins pass started from; its changes are
+working-tree only, recorded in the banner above). Before it, the
+2026-11-23 reconciliation recorded the OpenBot bridge's PR #22, W45
+coverage's PR #21 and the figures read pass's PR #23. The prior reconciliation, 2026-11-22 against
 `openbot-marketplace` at `b9a2e40`, recorded the bridge plus its review fixes;
 before it, 2026-11-18 against `main` at `82c2f23`, recorded the
 re-arm-preparation landing's companion re-stamp (level with `origin/main`,

@@ -1,5 +1,21 @@
 # EntropicMem: next steps (one chunk at a time)
 
+> **2026-12-10: a small-wins pass is open in the working tree — plan first,
+> then three implementations.** The plan is
+> [docs/SMALL_WINS_PLAN.md](../SMALL_WINS_PLAN.md): (1) `doctor` reads the
+> dashboard config source the provider reads; (2) the typed
+> `mirror.background_review` default is aligned to the shipped off, and
+> README's dead `extraction_timeout` row is deleted; (3) `UPGRADING.md`
+> stops sending upgraders to a raw migrator snippet now that `doctor` and
+> `memory upgrade` ship, and the stale command-count/version stamps in
+> README and `docs/ARCHITECTURE.md` are corrected and pinned. Working-tree
+> only: not committed, not pushed, no CI run; the embeddings flag stays OFF
+> on its standing trigger. The plan's landing checklist carries the
+> figures re-stamp, mutation checks and commit split for whoever lands it.
+> Done in the working tree: each win test-first red→green, mutations red
+> with hash-verified copy-restores, targeted guards and ruff parity
+> green; the full suite was not run (figures re-stamp at landing).
+
 > **2026-12-04: the `v3.0.4` release-prep — LANDED on `main` as PR #32 (squash
 > `e426062`), its figures record re-anchored one commit later by PR #33 (squash
 > `f406ef4` — the merge touches `tests/`, so the ancestry rule needs the
