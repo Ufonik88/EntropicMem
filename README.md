@@ -351,15 +351,15 @@ EntropicMem's memory engine, vault and Hermes integration run locally and make n
 
 Also: the shared publish store lives at `$HERMES_HOME/entropicmem-shared/` (the root home in profile mode), and `graph export` writes to `./export` in the current directory unless you pass `--output-dir`.
 
-## Known Limitations (2.8.x)
+## Known Limitations
 
-- **Synonym / paraphrase recall.** Retrieval is lexical (FTS5) unless the optional semantic stack is installed and enabled (`embeddings_enabled: true`). A query that shares no words with the stored fact ("what city am I based in?" against "The user lives in Cape Town") returns nothing. The hard eval suite's ageing category scores 0.733 recall@5 for exactly this reason; semantic retrieval is Sprint 3 (EM-303).
-- **Per-user isolation.** `owner_user_ids` is an interim owner/guest guard. Fully scoped per-user storage (Alice cannot recall Bob's facts) is Sprint 4.
-- **Prefetch is synchronous.** `queue_prefetch` is a no-op; prefetch runs inline on the caller (async prefetch is Sprint 4).
-- **Episodes are stored but not recalled.** Session digests land in the timeline, but `recall()` does not surface them yet (Sprint 3).
-- **Validator warnings.** `hermes plugins validate` prints two "declared but not registered" warnings for `provides_tools`/`provides_hooks`. They are kept on purpose: the Hermes catalog review verifies the plugin against those lists, and the warnings come from the validator not seeing tools a MemoryProvider exposes through `get_tool_schemas()`.
+Each bullet names the store it applies to. The **v2 engine** is what the live store runs until the owner's cutover; the **v3 engine** (`em/`) serves a migrated store. The v2-engine items are pinned by strict `xfail` tests in `tests/regressions/test_findings_v27.py`, which will start failing (xpass) once each is fixed.
 
-These are pinned by strict `xfail` tests in `tests/regressions/test_findings_v27.py`, which will start failing (xpass) once each is fixed. On the v3 line, semantic retrieval (EM-303), episodes in recall and async prefetch (EM-403) have landed; per-user isolation remains open.
+- **Synonym / paraphrase recall (both stores, unless embeddings are enabled).** Retrieval is lexical (FTS5) unless an embedding backend is installed and enabled (`embeddings.enabled: true`). A query that shares no words with the stored fact ("what city am I based in?" against "The user lives in Cape Town") returns nothing. The v3 retrieval line has semantic fusion, but the flag is off by default and no backend is configured on the live host, so recall is lexical in practice.
+- **Per-user isolation (v2 engine only).** On v2, `owner_user_ids` is an interim owner/guest guard and every user of a profile shares one memory pool. The v3 engine scopes every row by profile/user/chat under the §3.5 read rule (F-004 resolved on the v3 line, 2026-10-17); the live store stays v2 until the cutover.
+- **Prefetch is synchronous (v2 engine, and v3 by default).** On v2, `queue_prefetch` is a no-op and prefetch runs inline on the caller. On v3 an async prefetch service exists but only behind `ENTROPICMEM_V3_RETRIEVAL=1` (off by default), and the candidate pool it computes is not consumed by the provider yet - only its topic state is.
+- **Episodes are stored but not recalled (v2 engine only).** Session digests land in the timeline, but v2 `recall()` does not surface them. The v3 retrieval line has an episodic candidate generator, so episodes reach recall there.
+- **Validator warnings (both).** `hermes plugins validate` prints two "declared but not registered" warnings for `provides_tools`/`provides_hooks`. They are kept on purpose: the Hermes catalog review verifies the plugin against those lists, and the warnings come from the validator not seeing tools a MemoryProvider exposes through `get_tool_schemas()`.
 
 ## Documentation
 
