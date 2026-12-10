@@ -35,6 +35,8 @@ from pathlib import Path
 from typing import Callable, Iterator, Optional
 from urllib.request import pathname2url
 
+from ..util.fsperm import chmod_posix
+
 __all__ = [
     "LATEST_USER_VERSION",
     "MIGRATION_LOCK_NAME",
@@ -89,15 +91,6 @@ class MigrationLockHeld(RuntimeError):
     """Another (live) migration holds the migration lock."""
 
 
-def _chmod_posix(path: Path, mode: int) -> None:
-    if os.name == "nt":  # pragma: no cover - POSIX-only hardening
-        return
-    try:
-        os.chmod(str(path), mode)
-    except OSError:
-        pass  # best-effort; e.g. filesystem without permission support
-
-
 def open_db(
     path: "os.PathLike[str] | str",
     *,
@@ -128,11 +121,11 @@ def open_db(
         )
     else:
         path.parent.mkdir(parents=True, exist_ok=True)
-        _chmod_posix(path.parent, 0o700)
+        chmod_posix(path.parent, 0o700)
         conn = sqlite3.connect(
             str(path), isolation_level=None, check_same_thread=check_same_thread
         )
-        _chmod_posix(path, 0o600)
+        chmod_posix(path, 0o600)
     conn.row_factory = sqlite3.Row
     if not readonly:
         conn.execute("PRAGMA journal_mode=WAL")

@@ -27,6 +27,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Set, Tuple
 
 from em.store.locking import FileLock  # EM-202: portable lock (was fcntl)
+from em.util.fsperm import chmod_posix  # private modes, one helper repo-wide
 from em_internal.vault import derive_title  # naming convention helper (stdlib-only, acyclic)
 from stopwords import STOPWORDS  # English stopword set for the FTS builder
 
@@ -515,13 +516,10 @@ class MemoryEngine:
             publish_scope or os.environ.get("ENTROPICMEM_PUBLISH_SCOPE") or "shared"
         ).lower()
         self.db = sqlite3.connect(str(self.db_path), timeout=30)
-        # Restrictive modes: memory may hold finance/PII
-        try:
-            os.chmod(self.db_path.parent, 0o700)
-            if self.db_path.exists():
-                os.chmod(self.db_path, 0o600)
-        except OSError:
-            pass
+        # Restrictive modes: memory may hold finance/PII (one helper repo-wide)
+        chmod_posix(self.db_path.parent, 0o700)
+        if self.db_path.exists():
+            chmod_posix(self.db_path, 0o600)
         self.db.row_factory = sqlite3.Row
         self.db.execute("PRAGMA journal_mode=WAL")
 
