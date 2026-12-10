@@ -354,3 +354,18 @@ def test_store_close_is_idempotent(tmp_path):
     store.writer()
     store.close()
     store.close()  # must not raise
+
+
+@pytest.mark.skipif(os.name != "posix", reason="the fd probe reads /dev/fd")
+def test_a_failed_open_does_not_leak_its_connection(tmp_path):
+    """A pragma can raise on a foreign file; the connection must not survive it."""
+    import sqlite3
+
+    foreign = tmp_path / "not-a-db.sqlite"
+    foreign.write_bytes(b"not a database at all" * 200)
+    before = set(os.listdir("/dev/fd"))
+    for _ in range(5):
+        with pytest.raises(sqlite3.DatabaseError):
+            emdb.open_db(foreign)
+    after = set(os.listdir("/dev/fd"))
+    assert len(after) - len(before) == 0, f"{len(after) - len(before)} fd(s) leaked"

@@ -509,3 +509,12 @@ def test_the_provider_engine_carries_the_current_turn_s_author(tmp_path):
         assert engine.scope.author == "relay-bot"
     finally:
         engine.close()
+
+
+def test_a_non_sqlite_file_is_refused_as_a_store_version_error(tmp_path):
+    """The documented contract: a store this build cannot read raises
+    StoreVersionError, not a raw sqlite3.DatabaseError (the CLI relies on it)."""
+    path = tmp_path / "memory.db"
+    path.write_bytes(b"not a sqlite database" * 100)
+    with pytest.raises(StoreVersionError):
+        store_kind(path)

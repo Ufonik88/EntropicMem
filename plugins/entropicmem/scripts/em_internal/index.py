@@ -342,12 +342,19 @@ class VaultIndex:
 
         A rebuild is all-or-nothing: the per-note commits cost ~12% of a cold
         5k rebuild (measured) and bought only a partial index on a crash,
-        which the next rebuild replaces anyway.
+        which the next rebuild replaces anyway. The outermost batch commits
+        on a clean exit and **rolls back** when the body raises - a partial
+        index committed over the previous one is the thing this must not do.
         """
         self._batch_depth += 1
         try:
             yield
-        finally:
+        except BaseException:
+            self._batch_depth -= 1
+            if not self._batch_depth:
+                self.db.rollback()
+            raise
+        else:
             self._batch_depth -= 1
             if not self._batch_depth:
                 self.db.commit()

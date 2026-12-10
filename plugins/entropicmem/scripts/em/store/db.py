@@ -126,14 +126,20 @@ def open_db(
             str(path), isolation_level=None, check_same_thread=check_same_thread
         )
         chmod_posix(path, 0o600)
-    conn.row_factory = sqlite3.Row
-    if not readonly:
-        conn.execute("PRAGMA journal_mode=WAL")
-    conn.execute("PRAGMA synchronous=NORMAL")
-    conn.execute("PRAGMA busy_timeout=5000")
-    conn.execute("PRAGMA foreign_keys=ON")
-    conn.execute("PRAGMA temp_store=MEMORY")
-    conn.execute(f"PRAGMA mmap_size={_MMAP_SIZE}")
+    try:
+        conn.row_factory = sqlite3.Row
+        if not readonly:
+            conn.execute("PRAGMA journal_mode=WAL")
+        conn.execute("PRAGMA synchronous=NORMAL")
+        conn.execute("PRAGMA busy_timeout=5000")
+        conn.execute("PRAGMA foreign_keys=ON")
+        conn.execute("PRAGMA temp_store=MEMORY")
+        conn.execute(f"PRAGMA mmap_size={_MMAP_SIZE}")
+    except BaseException:
+        # A pragma raises on a file that is not a database; closing here is
+        # what keeps a failed open from leaking its connection.
+        conn.close()
+        raise
     return conn
 
 

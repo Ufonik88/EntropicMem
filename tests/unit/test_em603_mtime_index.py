@@ -33,6 +33,8 @@ import time
 import warnings
 from pathlib import Path
 
+import pytest
+
 REPO = Path(__file__).resolve().parents[2]
 SCRIPTS = REPO / "plugins" / "entropicmem" / "scripts"
 for entry in (str(REPO), str(SCRIPTS)):
@@ -720,4 +722,31 @@ def test_a_rebuild_defers_per_note_commits_and_commits_once(tmp_path):
         assert other.execute("SELECT COUNT(*) FROM notes_meta").fetchone()[0] == 5
     finally:
         other.close()
+    index.db.close()
+
+
+def test_a_failed_rebuild_leaves_the_previous_index_intact(tmp_path):
+    """The batch is all-or-nothing: a raise mid-rebuild rolls back, never commits."""
+    vault_root = tmp_path / "vault"
+    (vault_root / "Knowledge").mkdir(parents=True)
+    for i in range(2):
+        (vault_root / "Knowledge" / f"Note {i}.md").write_text(
+            f'---\ntitle: "Note {i}"\n---\n\nBody.\n', encoding="utf-8"
+        )
+    index = VaultIndex(tmp_path / "index.db")
+    index.rebuild_full(Vault(vault_root))
+    assert index.db.execute("SELECT COUNT(*) FROM notes_meta").fetchone()[0] == 2
+    (vault_root / "Knowledge" / "Note 2.md").write_text(
+        '---\ntitle: "Note 2"\n---\n\nBody.\n', encoding="utf-8"
+    )
+
+    def boom(vault):
+        raise RuntimeError("edge build failed")
+
+    index._rebuild_edges = boom
+    with pytest.raises(RuntimeError):
+        index.rebuild_full(Vault(vault_root))
+    assert index.db.execute("SELECT COUNT(*) FROM notes_meta").fetchone()[0] == 2, (
+        "a failed rebuild must roll back, not commit a partial index"
+    )
     index.db.close()

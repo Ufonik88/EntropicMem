@@ -111,8 +111,12 @@ def _peek(path: Path) -> tuple[int, set[str]]:
     """Read the version and table names without opening the file for writing."""
     from ..store.db import open_db
 
-    conn = open_db(path, readonly=True)
+    conn = None
     try:
+        # Inside the try: open_db can raise DatabaseError itself on a foreign
+        # file (a pragma runs at connect), and the contract here is
+        # StoreVersionError either way.
+        conn = open_db(path, readonly=True)
         version = int(conn.execute("PRAGMA user_version").fetchone()[0])
         tables = {
             row[0]
@@ -121,7 +125,8 @@ def _peek(path: Path) -> tuple[int, set[str]]:
     except sqlite3.DatabaseError as exc:
         raise StoreVersionError(f"{path} is not a readable SQLite database: {exc}") from exc
     finally:
-        conn.close()
+        if conn is not None:
+            conn.close()
     return version, tables
 
 
