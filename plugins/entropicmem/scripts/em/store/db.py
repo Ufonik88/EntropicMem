@@ -109,6 +109,12 @@ def open_db(
     direct users. ``Store`` passes False because it owns the discipline
     (thread-local readers, one lock-serialised writer) and must be able to
     close every connection from whichever thread calls ``close()``.
+
+    A pragma that fails closes the connection it was applied to. Opening a
+    file that is not a database raises here (``PRAGMA synchronous`` reads the
+    header), and a handle left open on that file is not harmless: on Windows
+    nothing may replace a file that has one, so a caller that opens a damaged
+    database and then restores over it would fail with ``WinError 5``.
     """
     path = Path(path)
     if readonly:
@@ -126,14 +132,21 @@ def open_db(
             str(path), isolation_level=None, check_same_thread=check_same_thread
         )
         chmod_posix(path, 0o600)
-    conn.row_factory = sqlite3.Row
-    if not readonly:
-        conn.execute("PRAGMA journal_mode=WAL")
-    conn.execute("PRAGMA synchronous=NORMAL")
-    conn.execute("PRAGMA busy_timeout=5000")
-    conn.execute("PRAGMA foreign_keys=ON")
-    conn.execute("PRAGMA temp_store=MEMORY")
-    conn.execute(f"PRAGMA mmap_size={_MMAP_SIZE}")
+    try:
+        conn.row_factory = sqlite3.Row
+        if not readonly:
+            conn.execute("PRAGMA journal_mode=WAL")
+        conn.execute("PRAGMA synchronous=NORMAL")
+        conn.execute("PRAGMA busy_timeout=5000")
+        conn.execute("PRAGMA foreign_keys=ON")
+        conn.execute("PRAGMA temp_store=MEMORY")
+        conn.execute(f"PRAGMA mmap_size={_MMAP_SIZE}")
+    except BaseException:
+        # Never leak the handle when the file is not a database: the caller's
+        # next act may be a restore over it, which Windows refuses while any
+        # handle here is open.
+        conn.close()
+        raise
     return conn
 
 

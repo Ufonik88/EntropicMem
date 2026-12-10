@@ -85,6 +85,36 @@ def test_open_db_readonly_missing_file_raises(tmp_path):
         emdb.open_db(tmp_path / "nope.db", readonly=True)
 
 
+def test_a_failed_open_closes_the_connection_it_made(tmp_path, monkeypatch):
+    """A file that is not a database fails at the first header read, and the
+    handle must not outlive the failure.
+
+    Windows refuses to replace a file while any handle is open on it, so a
+    leaked handle here breaks the one flow that must survive a broken store:
+    ``BackupManager.restore`` opens the damaged database (to keep a safety
+    copy), gives up on it and swaps a verified snapshot in. The
+    ``ProgrammingError`` on the next statement is the portable proof that the
+    connection is closed: on POSIX an open handle would go unnoticed.
+    """
+    path = tmp_path / "memory.db"
+    path.write_bytes(b"not a database at all" * 64)
+
+    made = []
+    real_connect = emdb.sqlite3.connect
+
+    def spy(*args, **kwargs):
+        conn = real_connect(*args, **kwargs)
+        made.append(conn)
+        return conn
+
+    monkeypatch.setattr(emdb.sqlite3, "connect", spy)
+    with pytest.raises(sqlite3.DatabaseError):
+        emdb.open_db(path, readonly=True)
+    assert made, "the failure happened before any connection was made"
+    with pytest.raises(sqlite3.ProgrammingError, match="closed"):
+        made[0].execute("SELECT 1")
+
+
 def test_open_db_readonly_after_clean_close(tmp_path):
     """A cleanly closed WAL DB (checkpointed, no -wal/-shm left) is still
     readable through a readonly handle."""
