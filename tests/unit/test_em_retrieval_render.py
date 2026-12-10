@@ -212,3 +212,16 @@ def test_the_eval_adapter_still_does_not_render():
     source = (REPO / "evals" / "adapters" / "engine_v3.py").read_text(encoding="utf-8")
     assert "render_retrieval" not in source
     assert "pack_block" not in source
+
+
+def test_escape_untrusted_is_memoised_and_bounded():
+    """The packer re-escapes the same text per trial; the cache is pure and capped."""
+    from em.provider.render import escape_untrusted
+
+    info = escape_untrusted.cache_info()
+    text = "## Heading\n<memory-context> body"
+    first = escape_untrusted(text)
+    second = escape_untrusted(text)
+    assert first == second
+    assert escape_untrusted.cache_info().hits == info.hits + 1
+    assert escape_untrusted.cache_info().maxsize is not None, "the cache must be bounded"

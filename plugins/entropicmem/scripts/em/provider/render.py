@@ -37,6 +37,7 @@ Stdlib only (plan §3.2).
 from __future__ import annotations
 
 import re
+from functools import lru_cache
 from typing import Any, List, Sequence
 
 from ..clock import short_id
@@ -86,6 +87,7 @@ _ABOUT = frozenset({"profile", "preference"})
 _TAG_RE = re.compile(r"<(/?)memory-context", re.IGNORECASE)
 
 
+@lru_cache(maxsize=512)  # pure; the packer re-escapes the same text per trial
 def escape_untrusted(text: str) -> str:
     """Break memory-context tags and neutralise markdown heading lines.
 

@@ -672,3 +672,52 @@ def test_the_ceiling_catches_the_uniform_slowdown_the_ratio_cannot():
     ratio_budget = max(AC_BUDGET_MS, slowed_cold * AC_RATIO_MAX)
     assert slowed_warm < ratio_budget, "the scenario must pass the ratio, or it proves nothing"
     assert slowed_warm > _ac_budget_ms(slowed_cold), "the ceiling failed to catch it"
+
+
+def test_a_rebuild_defers_per_note_commits_and_commits_once(tmp_path):
+    """The full rebuild committed twice per note (~12% of its measured time).
+
+    The batch defers those commits; the rebuild's own final commit must still
+    make every note durable.
+    """
+    from em_internal.index import VaultIndex
+    from em_internal.vault import Vault
+
+    vault_root = tmp_path / "vault"
+    (vault_root / "Knowledge").mkdir(parents=True)
+    for i in range(5):
+        (vault_root / "Knowledge" / f"Note {i}.md").write_text(
+            f'---\ntitle: "Note {i}"\n---\n\nBody [[Note {(i + 1) % 5}]].\n', encoding="utf-8"
+        )
+    index = VaultIndex(tmp_path / "index.db")
+
+    class CommitProxy:  # sqlite3.Connection's methods are read-only
+        def __init__(self, conn):
+            object.__setattr__(self, "_c", conn)
+            object.__setattr__(self, "commits", 0)
+
+        def commit(self):
+            object.__setattr__(self, "commits", self.commits + 1)
+            self._c.commit()
+
+        def __getattr__(self, name):
+            return getattr(self._c, name)
+
+        def __setattr__(self, name, value):
+            setattr(self._c, name, value)
+
+    proxy = CommitProxy(index.db)
+    index.db = proxy
+    count = index.rebuild_full(Vault(vault_root))
+    assert count == 5
+    assert proxy.commits == 1, f"one commit expected, saw {proxy.commits}"
+
+    # durable: a second connection sees every note
+    import sqlite3
+
+    other = sqlite3.connect(tmp_path / "index.db")
+    try:
+        assert other.execute("SELECT COUNT(*) FROM notes_meta").fetchone()[0] == 5
+    finally:
+        other.close()
+    index.db.close()

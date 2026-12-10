@@ -7,6 +7,7 @@ wikilink relationships, and feeds the graph visualizer with edges.
 Stdlib-only (sqlite3).
 """
 
+import contextlib
 import hashlib
 import logging
 import sqlite3
@@ -182,6 +183,7 @@ class VaultIndex:
     def __init__(self, db_path: Path, *, readonly: bool = False):
         self.db_path = Path(db_path).resolve()
         self.readonly = bool(readonly)
+        self._batch_depth = 0  # >0 while a rebuild defers per-note commits
         if self.readonly:
             self.db = self._open_read_only()
             return
@@ -317,15 +319,38 @@ class VaultIndex:
         re-creates the index.db/memory.db split-brain. Falls back to a full
         wipe-and-rebuild if the diff cannot be applied cleanly.
         """
+        with self._deferred_commits():
+            try:
+                return self._rebuild_diff(vault, include_archive=include_archive)
+            except Exception as exc:  # noqa: BLE001 - the fallback is unconditional
+                print(
+                    f"entropicmem: incremental rebuild failed ({exc!r}); "
+                    "falling back to full rebuild",
+                    file=sys.stderr,
+                )
+                return self.rebuild_full(vault, include_archive=include_archive)
+
+    def _maybe_commit(self) -> None:
+        """Commit unless a batch is open; the batch commits once when it ends."""
+        if self._batch_depth:
+            return
+        self.db.commit()
+
+    @contextlib.contextmanager
+    def _deferred_commits(self):
+        """One commit at the end instead of one per note.
+
+        A rebuild is all-or-nothing: the per-note commits cost ~12% of a cold
+        5k rebuild (measured) and bought only a partial index on a crash,
+        which the next rebuild replaces anyway.
+        """
+        self._batch_depth += 1
         try:
-            return self._rebuild_diff(vault, include_archive=include_archive)
-        except Exception as exc:  # noqa: BLE001 - the fallback is unconditional
-            print(
-                f"entropicmem: incremental rebuild failed ({exc!r}); "
-                "falling back to full rebuild",
-                file=sys.stderr,
-            )
-            return self.rebuild_full(vault, include_archive=include_archive)
+            yield
+        finally:
+            self._batch_depth -= 1
+            if not self._batch_depth:
+                self.db.commit()
 
     def rebuild_full(self, vault: Vault, include_archive: bool = False) -> int:
         """Full rebuild: drop all data and reindex every note in the vault.
@@ -340,15 +365,14 @@ class VaultIndex:
         self.db.execute("DELETE FROM graph_edges")
 
         count = 0
-        for rel_text, info in vault.iter_note_stats(include_archive=include_archive):
-            note = vault.read_note(Path(rel_text))
-            self.upsert_note(note, stamp=(info.st_mtime_ns, info.st_size))
-            count += 1
+        with self._deferred_commits():
+            for rel_text, info in vault.iter_note_stats(include_archive=include_archive):
+                note = vault.read_note(Path(rel_text))
+                self.upsert_note(note, stamp=(info.st_mtime_ns, info.st_size))
+                count += 1
 
-        # Phase 2: build graph edges after all notes are indexed
-        self._rebuild_edges(vault)
-
-        self.db.commit()
+            # Phase 2: build graph edges after all notes are indexed
+            self._rebuild_edges(vault)
         return count
 
     def _rebuild_diff(self, vault: Vault, include_archive: bool = False) -> int:
@@ -565,7 +589,7 @@ class VaultIndex:
                 note.source, note.importance,
             ),
         )
-        self.db.commit()
+        self._maybe_commit()
 
     def upsert_edges_for_note(
         self, vault: 'Vault', note: 'Note',
@@ -610,7 +634,7 @@ class VaultIndex:
                         "UPDATE graph_edges SET weight = weight + 1 WHERE source_id = ? AND target_id = ?",
                         (note_id, target_id),
                     )
-        self.db.commit()
+        self._maybe_commit()
 
     def delete_note(self, note_id: str) -> None:
         """Remove a note from the index and its edges."""
@@ -620,7 +644,7 @@ class VaultIndex:
             "DELETE FROM graph_edges WHERE source_id = ? OR target_id = ?",
             (note_id, note_id),
         )
-        self.db.commit()
+        self._maybe_commit()
 
     def get_note(self, note_id: str) -> Optional[dict]:
         """Retrieve note metadata by note_id."""

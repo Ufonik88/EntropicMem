@@ -954,11 +954,29 @@ class EntropicMemProvider(ToolHandlers):
         ):
             return ""
         try:
+            budget = int(self._typed_config.core.token_budget)
+            # Small win (2026-12-10): this runs several times a turn (the
+            # system prompt, the prefetch path, the changed-core delta), so
+            # the built block is cached against everything it depends on:
+            # the guest view, the budget, and both core files' stat.
+            core_dir = Path(self._vault_path) / "Core"
+            stats = []
+            for name in ("Persona.md", "User_Profile.md"):
+                try:
+                    st = (core_dir / name).stat()
+                    stats.append((st.st_mtime_ns, st.st_size))
+                except OSError:
+                    stats.append(None)
+            cache_key = (self._is_guest(), budget, tuple(stats))
+            cached = getattr(self, "_core_block_cache", None)
+            if cached is not None and cached[0] == cache_key:
+                return cached[1]
             self._host.ensure_scripts_on_path(self._scripts_dir)
             from em_internal.vault import CoreMemory
             core = CoreMemory(Path(self._vault_path))
             # EM-118: guests get Persona only — never the User Profile
-            core_block = core.injection_block(persona_only=self._is_guest())
+            core_block = core.injection_block(persona_only=cache_key[0])
+            block = ""
             if core_block:
                 screened, _ = _screen_for_injection(core_block)
                 # EM-409: §4.3's budget — the pair renders within
@@ -967,8 +985,9 @@ class EntropicMemProvider(ToolHandlers):
                 # under the budget on every path that injects core (the
                 # system prompt, the legacy full-block prefetch mode, the
                 # changed-core delta and its baseline hash).
-                budget = int(self._typed_config.core.token_budget)
-                return screened[: budget * 4]
+                block = screened[: budget * 4]
+            self._core_block_cache = (cache_key, block)
+            return block
         except Exception as e:
             logger.debug("EntropicMem core memory failed: %s", e)
         return ""
