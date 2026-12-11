@@ -24,6 +24,11 @@ All notable changes to EntropicMem are documented here. The format follows Keep 
 - **The catalog record matches the catalog.** The plan pages said both 3.0.4 catalog re-pin PRs still awaited maintainer action; the published Hermes entry actually serves 3.0.4 at `f406ef4` (read live 2026-12-10; #164078 merged 2026-12-05 despite its stale 3.0.3 title), and only the OpenBot Apps PR #21761 is still open.
 
 
+### Added
+
+- **Generated-input guards for the PII span algebra and vault path containment.** Two seeded property tests over generated inputs: `tests/unit/test_pii_span_properties.py` builds PII-shaped text and pins that merged findings are sorted and disjoint, every raw match lies in exactly one merged span, a finding's `match` is exactly its slice of the text, and redaction splices exactly the selected spans (both the all-types and the type-filtered path); `TestPathContainmentFuzz` in `tests/test_vault.py` generates absolute, traversal, separator, unicode and null-byte inputs and pins that `resolve_path` either refuses with `ValueError` or returns a path inside the vault, including a sibling-prefix case a `startswith` check would wrongly accept and a symlink escape that must be refused. Seven mutation classes red from byte copies (touching spans merged; the outer span truncated; a forward splice; `match` taken from the first member; `startswith` containment; always-true containment; no `resolve()` before containment). Test-only: no product line changed. **No CI run exists for this branch, so the figures of record are not re-stamped and the figures guard is red on the tip (the documented pre-stamp shape).**
+
+
 ## [3.0.5] - 2026-12-09
 
 The release that makes EntropicMem installable in Orca ADE from a Git URL. The
