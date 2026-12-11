@@ -853,3 +853,25 @@ it moves no product behaviour:
 **Not done here:** push, tag, release, artifact upload, catalog PR (GitHubGert),
 and PyPI publication (needs the owner's account — no project, no token, no
 trusted publisher exists). The branch has no CI run.
+
+---
+
+## 12. 2026-12-11: generated-input guards for the PII spans and vault containment (in flight)
+
+Branch `props/pii-vault-props` (local; not pushed, no CI run, not merged). Test-only:
+no product line changed.
+
+- `tests/unit/test_pii_span_properties.py` - seeded generated text built from
+  PII-shaped fragments pins the span algebra: merged findings sorted and
+  disjoint, every raw match in exactly one merged span, `match` exactly its
+  slice, and redaction splicing exactly the selected spans (all types and
+  type-filtered).
+- `tests/test_vault.py::TestPathContainmentFuzz` - generated absolute,
+  traversal, separator, unicode and null-byte inputs: `resolve_path` either
+  raises `ValueError` or returns a path inside the vault; a sibling-prefix
+  case and a symlink escape are both refused.
+
+Seven mutation classes red, each restored from a byte copy. The figures of
+record are not re-stamped (no CI run exists for the branch), so the figures
+guard is red on the tip - the documented pre-stamp shape - and the branch
+stays unmerged until a CI pass reads the figures.

@@ -1,5 +1,19 @@
 # EntropicMem: next steps (one chunk at a time)
 
+> **2026-12-11: a small property-test chunk is IN FLIGHT on `props/pii-vault-props`**
+> (local branch; not pushed, no CI run, not merged). Two generated-input
+> guards, test-only, no product line changed: the PII span algebra over seeded
+> text (`tests/unit/test_pii_span_properties.py`) and the vault path
+> containment fuzz (`tests/test_vault.py::TestPathContainmentFuzz`). Both
+> passed locally, and seven mutation classes went red from byte copies
+> (touching spans merged; the outer span truncated; a forward splice;
+> `match` taken from the first member; `startswith` containment; always-true
+> containment; no `resolve()` before containment). **The figures of record are
+> not re-stamped**: with no CI run there is no honest new triple, so the
+> figures guard is red on the branch tip (the documented pre-stamp shape) and
+> the branch stays unmerged until a CI pass reads the figures. Next: push the
+> branch for CI, read the figures, stamp the record, then land.
+
 > **2026-12-10, last: the audit backlog is CLOSED on `main` at `dc68d87`**
 > (figures stamped one docs-only commit later; full log in
 > [docs/SMALL_WINS_PLAN.md](../SMALL_WINS_PLAN.md)). Implemented:
