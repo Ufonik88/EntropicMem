@@ -105,6 +105,17 @@ def test_check_pii_override_redacts_all_types():
     assert result["text"] == "my email is [REDACTED]"
 
 
+def test_check_pii_redact_forwards_locale_packs():
+    """Redaction must select from the same locale packs the scan reported from."""
+    text = "call 0820000000 now"
+    result = check_pii(text, mode="redact", redact_types=None,
+                       min_confidence=0.0, locales=["za"])
+    assert result["has_pii"] is True
+    assert result["text"] == "call [REDACTED] now"
+    # The default write-time policy still leaves the non-secret phone warn-only.
+    assert check_pii(text, mode="redact", locales=["za"])["text"] == text
+
+
 def test_check_pii_min_confidence_floor():
     text = "server at 192.168.1.100"
     result = check_pii(text, mode="redact", redact_types=None, min_confidence=0.6)

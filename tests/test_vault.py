@@ -364,13 +364,23 @@ class TestPathContainmentFuzz:
         try:
             resolved = vault.resolve_path(relative)
         except ValueError:
-            return
+            return False
+        assert resolved.is_absolute(), (
+            f"{relative!r} returned a relative path: {resolved}"
+        )
+        assert resolved == resolved.resolve(), (
+            f"{relative!r} returned an unresolved path: {resolved}"
+        )
         assert vault._contains(resolved), (
             f"{relative!r} resolved outside the vault: {resolved}"
         )
         assert resolved.is_relative_to(vault.root), (
             f"{relative!r} resolved outside the vault: {resolved}"
         )
+        assert resolved.resolve().is_relative_to(vault.root), (
+            f"{relative!r} resolves outside the vault: {resolved.resolve()}"
+        )
+        return True
 
     def test_generated_paths_never_escape_the_vault(self, temp_vault):
         vault, _ = temp_vault
@@ -380,20 +390,33 @@ class TestPathContainmentFuzz:
             "vault://../" + vault.root.name + "-evil/evil.md",
             str(vault.root.parent / "outside.md"),
             "/etc/passwd",
+            "../outside.md",
+            "Knowledge/../../outside.md",
+            "vault:///etc/passwd",
         ]
         corpus.extend(
             "".join(rng.choice(self._COMPONENTS) for _ in range(rng.randint(0, 6)))
             for _ in range(300)
         )
-        for relative in corpus:
-            self._assert_contained_or_refused(vault, relative)
+        outcomes = [self._assert_contained_or_refused(vault, relative)
+                    for relative in corpus]
+        assert any(outcomes), "the generated corpus must include accepted paths"
+        assert not all(outcomes), "the generated corpus must include refused paths"
 
     def test_absolute_inputs_are_always_refused(self, temp_vault):
         vault, _ = temp_vault
-        for raw in ("/etc/passwd", "//etc/passwd", os.sep + "outside.md",
-                    vault.root.as_posix() + "/Index.md"):
+        raws = [
+            "/etc/passwd",
+            "//etc/passwd",
+            os.sep + "outside.md",
+            vault.root.as_posix() + "/Index.md",
+            "vault://" + vault.root.as_posix() + "/Index.md",
+        ]
+        for raw in raws:
             with pytest.raises(ValueError):
                 vault.resolve_path(raw)
+        with pytest.raises(ValueError):
+            vault.resolve_path(vault.root / "Index.md")
 
     def test_a_symlink_inside_the_vault_cannot_escape_it(self, temp_vault):
         vault, _ = temp_vault
