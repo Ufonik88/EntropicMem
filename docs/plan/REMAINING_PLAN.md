@@ -858,8 +858,15 @@ trusted publisher exists). The branch has no CI run.
 
 ## 12. 2026-12-11: generated-input guards for the PII spans and vault containment (in flight)
 
-Branch `props/pii-vault-props` (local; not pushed, no CI run, not merged). Test-only:
-no product line changed.
+Branch `props/pii-vault-props` (local; not pushed, no CI run, not merged).
+First build test-only; a 2026-12-14 review plans hardening plus one product fix:
+PII properties over the `za` locale pack, representative/secret precedence,
+`types`/`min_confidence`/`locales` selection parity with `check_pii`, and an
+independent interval-merge reference; vault fuzz requires an absolute,
+resolved result; and `check_pii(mode="redact", locales=...)` must forward its
+locale packs to `redact_pii` (today locale-only spans are reported but left
+unredacted under an explicit `redact_types` override). Details in
+`docs/plan/NEXT_CHUNK.md`.
 
 - `tests/unit/test_pii_span_properties.py` - seeded generated text built from
   PII-shaped fragments pins the span algebra: merged findings sorted and

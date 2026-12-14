@@ -625,14 +625,31 @@ points at.
 
 
 > **2026-12-11: a small property-test chunk is IN FLIGHT on `props/pii-vault-props`
-> (local branch; not pushed, no CI run, not merged).** Two generated-input guards,
-> test-only, no product line changed: the PII span algebra over seeded text
-> (`tests/unit/test_pii_span_properties.py`) and the vault path containment fuzz
-> (`tests/test_vault.py::TestPathContainmentFuzz`). Seven mutation classes red from
-> byte copies. **The figures of record are NOT re-stamped** - with no CI run there is
-> no honest new triple - so the figures guard is red on the branch tip, the
-> documented pre-stamp shape, and the branch stays unmerged until a CI pass reads
-> and stamps them. Detail in `docs/plan/NEXT_CHUNK.md`.
+> (local branch; not pushed, no CI run, not merged).** Two generated-input guards
+> built on the two invariants the write path trusts: the PII span algebra over
+> seeded text (`tests/unit/test_pii_span_properties.py`) and the vault path
+> containment fuzz (`tests/test_vault.py::TestPathContainmentFuzz`). Seven
+> mutation classes red from byte copies. **The figures of record are NOT
+> re-stamped** - with no CI run there is no honest new triple - so the figures
+> guard is red on the branch tip, the documented pre-stamp shape, and the branch
+> stays unmerged until a CI pass reads and stamps them. Detail in
+> `docs/plan/NEXT_CHUNK.md`.
+>
+> **2026-12-14: review-and-hardening plan for the same branch (not yet
+> implemented).** A second-model review of the property-test build found the
+> tests sample the default locale only, do not pin the merged representative's
+> type/confidence, and let the vault fuzz accept an unresolved lexical path
+> (the symlink test alone currently catches a missing `resolve()`; it skips
+> where symlinks are unavailable). It also found a real product defect in the
+> tests' blind spot: `check_pii(mode="redact", locales=...)` passes `locales`
+> to the scan but not to `redact_pii`, so locale-only PII reported as a finding
+> is left unredacted when `redact_types` selects it. Plan: (1) strengthen the
+> PII properties (locale packs, representative/secret precedence, selection
+> matrix with `types`/`min_confidence`/`locales`, `check_pii` parity, an
+> independent interval-merge reference); (2) require the vault result to be
+> absolute and already resolved; (3) add the failing locale regression test
+> first, then forward `locales` in `check_pii`; (4) mutation-check every new
+> guard from byte copies; docs and figures stay unstamped until CI.
 
 ---
 

@@ -2,7 +2,7 @@
 
 > **2026-12-11: a small property-test chunk is IN FLIGHT on `props/pii-vault-props`**
 > (local branch; not pushed, no CI run, not merged). Two generated-input
-> guards, test-only, no product line changed: the PII span algebra over seeded
+> guards, test-only: the PII span algebra over seeded
 > text (`tests/unit/test_pii_span_properties.py`) and the vault path
 > containment fuzz (`tests/test_vault.py::TestPathContainmentFuzz`). Both
 > passed locally, and seven mutation classes went red from byte copies
@@ -13,6 +13,20 @@
 > figures guard is red on the branch tip (the documented pre-stamp shape) and
 > the branch stays unmerged until a CI pass reads the figures. Next: push the
 > branch for CI, read the figures, stamp the record, then land.
+>
+> **2026-12-14 review plan (before the second build):** the first build is
+> checked against what the generated inputs actually exercise. Planned
+> improvements: PII properties over both the generic and `za` locale sets,
+> representative type/confidence and secret-precedence invariants, a selection
+> matrix for `types`/`min_confidence`/`locales`, `check_pii` parity with
+> `redact_pii` across modes, and an independent interval-merge reference over
+> generated fake findings; the vault fuzz must require an absolute, already
+> resolved result (not a lexically contained unresolved path). The planned
+> test-first fix: `check_pii(mode="redact", locales=...)` must forward the
+> locale packs to `redact_pii` (today it reports `za` findings and leaves
+> locale-only spans unredacted under an explicit `redact_types` override).
+> Then mutation-check the new guards from byte copies, run the lint and
+> targeted suites, and keep the figures unstamped until CI.
 
 > **2026-12-10, last: the audit backlog is CLOSED on `main` at `dc68d87`**
 > (figures stamped one docs-only commit later; full log in
