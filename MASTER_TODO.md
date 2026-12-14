@@ -628,28 +628,37 @@ points at.
 > (local branch; not pushed, no CI run, not merged).** Two generated-input guards
 > built on the two invariants the write path trusts: the PII span algebra over
 > seeded text (`tests/unit/test_pii_span_properties.py`) and the vault path
-> containment fuzz (`tests/test_vault.py::TestPathContainmentFuzz`). Seven
-> mutation classes red from byte copies. **The figures of record are NOT
-> re-stamped** - with no CI run there is no honest new triple - so the figures
-> guard is red on the branch tip, the documented pre-stamp shape, and the branch
-> stays unmerged until a CI pass reads and stamps them. Detail in
+> containment fuzz (`tests/test_vault.py::TestPathContainmentFuzz`). Initial
+> build: seven mutation classes red from byte copies. **The figures of record
+> are NOT re-stamped** - with no CI run there is no honest new triple - so the
+> figures guard is red on the branch tip, the documented pre-stamp shape, and the
+> branch stays unmerged until a CI pass reads and stamps them. Detail in
 > `docs/plan/NEXT_CHUNK.md`.
 >
-> **2026-12-14: review-and-hardening plan for the same branch (not yet
-> implemented).** A second-model review of the property-test build found the
-> tests sample the default locale only, do not pin the merged representative's
+> **2026-12-14: review-and-hardening round on the same branch (local; not
+> pushed; no CI; not merged).** The review found the previous build sampled the
+> generic pattern set only, never pinned the merged representative's
 > type/confidence, and let the vault fuzz accept an unresolved lexical path
-> (the symlink test alone currently catches a missing `resolve()`; it skips
-> where symlinks are unavailable). It also found a real product defect in the
-> tests' blind spot: `check_pii(mode="redact", locales=...)` passes `locales`
-> to the scan but not to `redact_pii`, so locale-only PII reported as a finding
-> is left unredacted when `redact_types` selects it. Plan: (1) strengthen the
-> PII properties (locale packs, representative/secret precedence, selection
-> matrix with `types`/`min_confidence`/`locales`, `check_pii` parity, an
-> independent interval-merge reference); (2) require the vault result to be
-> absolute and already resolved; (3) add the failing locale regression test
-> first, then forward `locales` in `check_pii`; (4) mutation-check every new
-> guard from byte copies; docs and figures stay unstamped until CI.
+> (only the symlink test caught a missing `resolve()`, and it skips where
+> symlinks are unavailable). It also found a real product defect in the tests'
+> blind spot: `check_pii(mode="redact", locales=...)` passed `locales` to the
+> scan but not to `redact_pii`, so a locale-only finding was reported and left
+> unredacted when `redact_types` selected it. **Done:** the PII properties now
+> run over the generic and `za` locale sets (including a locale-only phone
+> shape), pin representative type/confidence and secret precedence, cover a
+> selection matrix of `types`/`min_confidence`/`locales`, compare `check_pii`'s
+> report/redact modes with the scan, and compare `_merge_spans`/`_merge_findings`
+> against an independent interval-union reference; the vault fuzz requires an
+> absolute, already-resolved result and a generated accepted/refused balance,
+> and the absolute test covers `Path` and `vault://` forms. **Fixed:**
+> `check_pii` forwards `locales` to `redact_pii`, pinned by the generated parity
+> property and a focused regression test in `tests/test_pii_write_policy.py`.
+> **Verified:** fourteen mutation classes red from byte copies (the previous
+> seven re-verified, plus seven new), every source restored byte-identical;
+> targeted suites green on Python 3.10, 3.11 and 3.12; `ruff check` clean;
+> doc/privacy guards green. Full suite not run (the figures guard is the
+> expected pre-stamp red). Next: push the branch for CI, read the figures, stamp
+> the record, then land.
 
 ---
 

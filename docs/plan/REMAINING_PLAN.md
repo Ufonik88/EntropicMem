@@ -859,26 +859,33 @@ trusted publisher exists). The branch has no CI run.
 ## 12. 2026-12-11: generated-input guards for the PII spans and vault containment (in flight)
 
 Branch `props/pii-vault-props` (local; not pushed, no CI run, not merged).
-First build test-only; a 2026-12-14 review plans hardening plus one product fix:
-PII properties over the `za` locale pack, representative/secret precedence,
-`types`/`min_confidence`/`locales` selection parity with `check_pii`, and an
-independent interval-merge reference; vault fuzz requires an absolute,
-resolved result; and `check_pii(mode="redact", locales=...)` must forward its
-locale packs to `redact_pii` (today locale-only spans are reported but left
-unredacted under an explicit `redact_types` override). Details in
-`docs/plan/NEXT_CHUNK.md`.
+First build test-only; a 2026-12-14 review-and-hardening round strengthened the
+guards and fixed one product defect the new parity property caught.
 
 - `tests/unit/test_pii_span_properties.py` - seeded generated text built from
-  PII-shaped fragments pins the span algebra: merged findings sorted and
-  disjoint, every raw match in exactly one merged span, `match` exactly its
-  slice, and redaction splicing exactly the selected spans (all types and
-  type-filtered).
+  PII-shaped fragments over the generic and `za` locale sets (including a
+  locale-only phone shape) pins: merged findings sorted and disjoint; every raw
+  match in exactly one merged span; each merged finding's representative
+  type/confidence is a raw member and secret classes win; `match` is exactly its
+  slice; `_merge_spans`/`_merge_findings` agree with an independent
+  interval-union reference over generated findings; redaction splices exactly
+  the selected spans over a `types`/`min_confidence`/`locales` matrix; and
+  `check_pii`'s report and redact modes agree with the scan.
 - `tests/test_vault.py::TestPathContainmentFuzz` - generated absolute,
   traversal, separator, unicode and null-byte inputs: `resolve_path` either
-  raises `ValueError` or returns a path inside the vault; a sibling-prefix
-  case and a symlink escape are both refused.
+  raises `ValueError` or returns an absolute, already-resolved path inside the
+  vault; a sibling-prefix case, a generated accepted/refused balance and a
+  symlink escape are all pinned, and the absolute test covers `Path` and
+  `vault://` forms.
+- `plugins/entropicmem/scripts/pii.py` - `check_pii(mode="redact", locales=...)`
+  now forwards `locales` to `redact_pii`; locale-only findings were reported
+  but left unredacted under an explicit `redact_types` override. Pinned by the
+  generated parity property and `test_check_pii_redact_forwards_locale_packs`
+  in `tests/test_pii_write_policy.py`.
 
-Seven mutation classes red, each restored from a byte copy. The figures of
-record are not re-stamped (no CI run exists for the branch), so the figures
-guard is red on the tip - the documented pre-stamp shape - and the branch
-stays unmerged until a CI pass reads the figures.
+Fourteen mutation classes red from byte copies (previous seven re-verified, seven
+new), each restored from a byte copy; targeted suites green on Python 3.10,
+3.11 and 3.12; `ruff check` clean; doc/privacy guards green; full suite not run.
+The figures of record are not re-stamped (no CI run exists for the branch), so
+the figures guard is red on the tip - the documented pre-stamp shape - and the
+branch stays unmerged until a CI pass reads the figures.

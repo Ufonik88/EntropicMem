@@ -2,31 +2,40 @@
 
 > **2026-12-11: a small property-test chunk is IN FLIGHT on `props/pii-vault-props`**
 > (local branch; not pushed, no CI run, not merged). Two generated-input
-> guards, test-only: the PII span algebra over seeded
+> guards: the PII span algebra over seeded
 > text (`tests/unit/test_pii_span_properties.py`) and the vault path
-> containment fuzz (`tests/test_vault.py::TestPathContainmentFuzz`). Both
-> passed locally, and seven mutation classes went red from byte copies
-> (touching spans merged; the outer span truncated; a forward splice;
-> `match` taken from the first member; `startswith` containment; always-true
-> containment; no `resolve()` before containment). **The figures of record are
-> not re-stamped**: with no CI run there is no honest new triple, so the
-> figures guard is red on the branch tip (the documented pre-stamp shape) and
-> the branch stays unmerged until a CI pass reads the figures. Next: push the
-> branch for CI, read the figures, stamp the record, then land.
+> containment fuzz (`tests/test_vault.py::TestPathContainmentFuzz`). Initial
+> build, test-only: seven mutation classes went red from byte copies (touching
+> spans merged; the outer span truncated; a forward splice; `match` taken from
+> the first member; `startswith` containment; always-true containment; no
+> `resolve()` before containment). **The figures of record are not re-stamped**:
+> with no CI run there is no honest new triple, so the figures guard is red on
+> the branch tip (the documented pre-stamp shape) and the branch stays unmerged
+> until a CI pass reads the figures.
 >
-> **2026-12-14 review plan (before the second build):** the first build is
-> checked against what the generated inputs actually exercise. Planned
-> improvements: PII properties over both the generic and `za` locale sets,
-> representative type/confidence and secret-precedence invariants, a selection
-> matrix for `types`/`min_confidence`/`locales`, `check_pii` parity with
-> `redact_pii` across modes, and an independent interval-merge reference over
-> generated fake findings; the vault fuzz must require an absolute, already
-> resolved result (not a lexically contained unresolved path). The planned
-> test-first fix: `check_pii(mode="redact", locales=...)` must forward the
-> locale packs to `redact_pii` (today it reports `za` findings and leaves
-> locale-only spans unredacted under an explicit `redact_types` override).
-> Then mutation-check the new guards from byte copies, run the lint and
-> targeted suites, and keep the figures unstamped until CI.
+> **2026-12-14 review-and-hardening round (same branch, local, unpushed, no CI,
+> not merged).** Reviewed the first build against what the generated inputs
+> actually exercise, then strengthened it. PII properties now run over the
+> generic and `za` locale sets (with a locale-only phone shape), pin each
+> merged finding's representative type/confidence and secret-class precedence,
+> cover a `types`/`min_confidence`/`locales` selection matrix, check
+> `check_pii`'s report/redact modes against the scan, and compare
+> `_merge_spans`/`_merge_findings` with an independent interval-union
+> reference over generated fake findings. The vault fuzz now requires the
+> returned path to be absolute and already resolved (catching the no-`resolve`
+> mutation in the fuzz itself, not only in the symlink test), carries a
+> generated accepted/refused balance, and the absolute test covers `Path` and
+> `vault://` forms. **One product fix:** `check_pii(mode="redact", locales=...)`
+> dropped the locale packs when calling `redact_pii`, so a locale-only finding
+> (for example a `za` phone number) was reported but not redacted under an
+> explicit `redact_types` override; `locales` is now forwarded, pinned by the
+> generated parity property and `test_check_pii_redact_forwards_locale_packs`
+> in `tests/test_pii_write_policy.py` (both red before the fix). **Verification:**
+> fourteen mutation classes red from byte copies (the previous seven
+> re-verified, plus seven new), each restored byte-identical; targeted suites
+> green on Python 3.10, 3.11 and 3.12; `ruff check` clean; doc and privacy
+> guards green. Full suite not run; the figures remain unstamped until CI.
+> Next: push the branch for CI, read the figures, stamp the record, then land.
 
 > **2026-12-10, last: the audit backlog is CLOSED on `main` at `dc68d87`**
 > (figures stamped one docs-only commit later; full log in
