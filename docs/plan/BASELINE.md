@@ -26,11 +26,13 @@ other three.
 
 | Environment | Command | Triple |
 |---|---|---|
-| **CI, `test` job, Python 3.12** (the figure of record) | `pytest -q tests/` | **3432 passed, 4 skipped, 2 xfailed** *(projected by the host-pin relation from the measured CI-equivalent below; the landing run's `test (3.12)` leg reads it and a read pass replaces the projection)* |
-| This box, bare (`.venv311`, no extras) | `pytest -q tests/` | **3337 passed, 20 skipped, 2 xfailed** |
-| This box, + the private digest list | `ENTROPICMEM_PRIVACY_DIGESTS_FILE=… pytest -q` | **3338 passed, 19 skipped, 2 xfailed** |
-| This box, CI-equivalent (`.venv` 3.12 + extras + digest) | `pytest -q tests/` | **3434 passed, 2 skipped, 2 xfailed** |
-| This box, Python 3.10 (`.venv310`, CI pins) | `pytest -q tests/` | **3434 passed, 2 skipped, 2 xfailed** |
+| **CI, `test` job, Python 3.12** (the figure of record) | `pytest -q tests/` | **3443 passed, 4 skipped, 2 xfailed** *(projected by the host-pin relation from the measured CI-equivalent below; the landing run's `test (3.12)` leg reads it and a read pass replaces the projection)* |
+| This box, bare (`.venv311`, no extras) | `pytest -q tests/` | **3348 passed, 20 skipped, 2 xfailed** |
+| This box, + the private digest list | `ENTROPICMEM_PRIVACY_DIGESTS_FILE=… pytest -q` | **3349 passed, 19 skipped, 2 xfailed** |
+| This box, CI-equivalent (`.venv` 3.12 + extras + digest) | `pytest -q tests/` | **3445 passed, 2 skipped, 2 xfailed** |
+| This box, Python 3.10 (`.venv310`, CI pins) | `pytest -q tests/` | **3445 passed, 2 skipped, 2 xfailed** |
+
+Read as at `b24cd01` (the property-test review hardening on `props/pii-vault-props`: the generated PII/vault guards strengthened, the `check_pii` locale-forwarding fix and eleven new tests; the stamp is one commit later, docs-only, because the ancestry rule needs a stamp after the last suite-surface commit). **The one measured leg is the CI-equivalent, 3445 / 2 / 2, reconciled by the pinned relations:** the full suite under CI's own install line and the private digest list ran on the box against this tree — **1 failed, 3444 passes, 2 skips, 2 xfails in 249.80s** — and the single red is the figures-guard read-as-at row this stamp resolves (the pre-stamp shape), so 3444 + 1 = 3445; the history agrees independently: the previous record's CI-equivalent was 3434 / 2 / 2 and this branch adds exactly +11 guards (7 generated PII properties, 3 vault containment fuzz tests, 1 locale-redaction regression), 3434 + 11 = 3445. bare / digest / 3.10 are derived by the measured +11 delta and the record carries `derived: true` with CI **3443 / 4 / 2**, **projected** by the host-pin relation — the branch has no read figure yet, so a CI run's `test (3.12)` leg reads it and a read pass replaces this projection.
 
 Read as at `f58743e` (the two review fixes OpenBot reproduced: the rebuild rollback, the failed-open close and the peek's catch; the stamp is one commit later, docs-only). **The one measured leg is the CI-equivalent, 3434 / 2 / 2:** the full suite under CI's own install line and the private digest list ran on the box against this tree - **3434 passed, 2 skipped, 2 xfailed in 246.00s** - three more than the previous record (the rebuild-rollback, foreign-store and fd-leak guards). bare / digest / 3.10 are derived by the measured +3 delta and the record carries `derived: true` with CI **3432 / 4 / 2**, **projected** by the host-pin relation - the branch has no read figure yet, so the landing run's `test (3.12)` leg reads it and a read pass replaces the projection.
 
@@ -651,12 +653,12 @@ its row shows the same four skips as CI.
 **The full bare → CI ladder** (the small-wins merge adds +5 passed at every leg over the Orca stamp; the measured ladder below carries the rest):
 
 ```
-bare          3337 / 20 / 2
+bare          3348 / 20 / 2
 + extras      +96 passed, −17 skipped   (fastapi/crypto/numpy files)
 + digest list +1 passed,  −1 skipped    (test_no_personal_data.py)
-= CI-equiv    3434 /  2 / 2
+= CI-equiv    3445 /  2 / 2
 − host pins   −2 passed,  +2 skipped    (the two hermes-agent tests skip in CI)
-= CI          3432 /  4 / 2   (projected by the host-pin relation)
+= CI          3443 /  4 / 2   (projected by the host-pin relation)
 ```
 
 ## Citing CI evidence — one trap

@@ -858,9 +858,9 @@ trusted publisher exists). The branch has no CI run.
 
 ## 12. 2026-12-11: generated-input guards for the PII spans and vault containment (in flight)
 
-Branch `props/pii-vault-props` (local; not pushed, no CI run, not merged).
-First build test-only; a 2026-12-14 review-and-hardening round strengthened the
-guards and fixed one product defect the new parity property caught.
+Branch `props/pii-vault-props` (pushed to origin; not merged). First build
+test-only; a 2026-12-14 review-and-hardening round strengthened the guards and
+fixed one product defect the new parity property caught.
 
 - `tests/unit/test_pii_span_properties.py` - seeded generated text built from
   PII-shaped fragments over the generic and `za` locale sets (including a
@@ -885,7 +885,10 @@ guards and fixed one product defect the new parity property caught.
 
 Fourteen mutation classes red from byte copies (previous seven re-verified, seven
 new), each restored from a byte copy; targeted suites green on Python 3.10,
-3.11 and 3.12; `ruff check` clean; doc/privacy guards green; full suite not run.
-The figures of record are not re-stamped (no CI run exists for the branch), so
-the figures guard is red on the tip - the documented pre-stamp shape - and the
-branch stays unmerged until a CI pass reads the figures.
+3.11 and 3.12; `ruff check` clean; doc/privacy guards green. The first CI run on
+the pre-stamp tip was red on the figures-guard ancestry test alone (the
+documented pre-stamp shape); the full CI-equivalent suite was measured locally
+with that single red reconciled, and the figures are stamped in `BASELINE.md`
+and `suite_figures.json` at the docs commit with CI projected by the host-pin
+relation. A read pass replaces the projection once the stamped tip's CI is
+green; the branch stays unmerged until then.

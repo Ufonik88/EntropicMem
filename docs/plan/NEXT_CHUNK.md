@@ -1,21 +1,20 @@
 # EntropicMem: next steps (one chunk at a time)
 
 > **2026-12-11: a small property-test chunk is IN FLIGHT on `props/pii-vault-props`**
-> (local branch; not pushed, no CI run, not merged). Two generated-input
+> (pushed to origin; not merged). Two generated-input
 > guards: the PII span algebra over seeded
 > text (`tests/unit/test_pii_span_properties.py`) and the vault path
 > containment fuzz (`tests/test_vault.py::TestPathContainmentFuzz`). Initial
 > build, test-only: seven mutation classes went red from byte copies (touching
 > spans merged; the outer span truncated; a forward splice; `match` taken from
 > the first member; `startswith` containment; always-true containment; no
-> `resolve()` before containment). **The figures of record are not re-stamped**:
-> with no CI run there is no honest new triple, so the figures guard is red on
-> the branch tip (the documented pre-stamp shape) and the branch stays unmerged
-> until a CI pass reads the figures.
+> `resolve()` before containment). The first CI run on the pre-stamp tip was red
+> on the figures-guard ancestry test alone (the documented pre-stamp shape).
 >
-> **2026-12-14 review-and-hardening round (same branch, local, unpushed, no CI,
-> not merged).** Reviewed the first build against what the generated inputs
-> actually exercise, then strengthened it. PII properties now run over the
+> **2026-12-14 review-and-hardening round (same branch, pushed to
+> `origin/props/pii-vault-props`, not merged).** Reviewed the first build
+> against what the generated inputs actually exercise, then strengthened it.
+> PII properties now run over the
 > generic and `za` locale sets (with a locale-only phone shape), pin each
 > merged finding's representative type/confidence and secret-class precedence,
 > cover a `types`/`min_confidence`/`locales` selection matrix, check
@@ -34,8 +33,12 @@
 > fourteen mutation classes red from byte copies (the previous seven
 > re-verified, plus seven new), each restored byte-identical; targeted suites
 > green on Python 3.10, 3.11 and 3.12; `ruff check` clean; doc and privacy
-> guards green. Full suite not run; the figures remain unstamped until CI.
-> Next: push the branch for CI, read the figures, stamp the record, then land.
+> guards green. The full CI-equivalent suite was measured locally with the
+> single pre-stamp figures-guard red reconciled, and the figures are now stamped
+> in `BASELINE.md` and `suite_figures.json` (CI projected by the host-pin
+> relation from the measured CI-equivalent); a read pass replaces the
+> projection once the stamped tip's CI run is green. Next: confirm the stamped
+> tip's CI is green, read the figures, then land.
 
 > **2026-12-10, last: the audit backlog is CLOSED on `main` at `dc68d87`**
 > (figures stamped one docs-only commit later; full log in

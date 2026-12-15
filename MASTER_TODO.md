@@ -625,18 +625,16 @@ points at.
 
 
 > **2026-12-11: a small property-test chunk is IN FLIGHT on `props/pii-vault-props`
-> (local branch; not pushed, no CI run, not merged).** Two generated-input guards
-> built on the two invariants the write path trusts: the PII span algebra over
-> seeded text (`tests/unit/test_pii_span_properties.py`) and the vault path
-> containment fuzz (`tests/test_vault.py::TestPathContainmentFuzz`). Initial
-> build: seven mutation classes red from byte copies. **The figures of record
-> are NOT re-stamped** - with no CI run there is no honest new triple - so the
-> figures guard is red on the branch tip, the documented pre-stamp shape, and the
-> branch stays unmerged until a CI pass reads and stamps them. Detail in
-> `docs/plan/NEXT_CHUNK.md`.
+> (pushed to origin; not merged).** Two generated-input guards built on the two
+> invariants the write path trusts: the PII span algebra over seeded text
+> (`tests/unit/test_pii_span_properties.py`) and the vault path containment fuzz
+> (`tests/test_vault.py::TestPathContainmentFuzz`). Initial build: seven
+> mutation classes red from byte copies. The figures were unstamped until the
+> branch's CI run; detail in `docs/plan/NEXT_CHUNK.md`.
 >
-> **2026-12-14: review-and-hardening round on the same branch (local; not
-> pushed; no CI; not merged).** The review found the previous build sampled the
+> **2026-12-14: review-and-hardening round on the same branch (pushed to
+> `origin/props/pii-vault-props`; not merged).** The review found the previous
+> build sampled the
 > generic pattern set only, never pinned the merged representative's
 > type/confidence, and let the vault fuzz accept an unresolved lexical path
 > (only the symlink test caught a missing `resolve()`, and it skips where
@@ -656,9 +654,12 @@ points at.
 > **Verified:** fourteen mutation classes red from byte copies (the previous
 > seven re-verified, plus seven new), every source restored byte-identical;
 > targeted suites green on Python 3.10, 3.11 and 3.12; `ruff check` clean;
-> doc/privacy guards green. Full suite not run (the figures guard is the
-> expected pre-stamp red). Next: push the branch for CI, read the figures, stamp
-> the record, then land.
+> doc/privacy guards green. The first CI run on the pre-stamp tip was red on the
+> figures-guard ancestry test alone (the documented pre-stamp shape). The record
+> is now stamped at the docs commit with the CI figure projected by the
+> host-pin relation from the measured CI-equivalent (the record and BASELINE are
+> the single source); a CI read replaces the projection, then the branch is
+> ready for review and landing.
 
 ---
 
