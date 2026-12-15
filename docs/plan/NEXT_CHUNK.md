@@ -1,5 +1,45 @@
 # EntropicMem: next steps (one chunk at a time)
 
+> **2026-12-11: a small property-test chunk is IN FLIGHT on `props/pii-vault-props`**
+> (pushed to origin; not merged). Two generated-input
+> guards: the PII span algebra over seeded
+> text (`tests/unit/test_pii_span_properties.py`) and the vault path
+> containment fuzz (`tests/test_vault.py::TestPathContainmentFuzz`). Initial
+> build, test-only: seven mutation classes went red from byte copies (touching
+> spans merged; the outer span truncated; a forward splice; `match` taken from
+> the first member; `startswith` containment; always-true containment; no
+> `resolve()` before containment). The first CI run on the pre-stamp tip was red
+> on the figures-guard ancestry test alone (the documented pre-stamp shape).
+>
+> **2026-12-14 review-and-hardening round (same branch, pushed to
+> `origin/props/pii-vault-props`, not merged).** Reviewed the first build
+> against what the generated inputs actually exercise, then strengthened it.
+> PII properties now run over the
+> generic and `za` locale sets (with a locale-only phone shape), pin each
+> merged finding's representative type/confidence and secret-class precedence,
+> cover a `types`/`min_confidence`/`locales` selection matrix, check
+> `check_pii`'s report/redact modes against the scan, and compare
+> `_merge_spans`/`_merge_findings` with an independent interval-union
+> reference over generated fake findings. The vault fuzz now requires the
+> returned path to be absolute and already resolved (catching the no-`resolve`
+> mutation in the fuzz itself, not only in the symlink test), carries a
+> generated accepted/refused balance, and the absolute test covers `Path` and
+> `vault://` forms. **One product fix:** `check_pii(mode="redact", locales=...)`
+> dropped the locale packs when calling `redact_pii`, so a locale-only finding
+> (for example a `za` phone number) was reported but not redacted under an
+> explicit `redact_types` override; `locales` is now forwarded, pinned by the
+> generated parity property and `test_check_pii_redact_forwards_locale_packs`
+> in `tests/test_pii_write_policy.py` (both red before the fix). **Verification:**
+> fourteen mutation classes red from byte copies (the previous seven
+> re-verified, plus seven new), each restored byte-identical; targeted suites
+> green on Python 3.10, 3.11 and 3.12; `ruff check` clean; doc and privacy
+> guards green. The full CI-equivalent suite was measured locally with the
+> single pre-stamp figures-guard red reconciled, and the figures are now stamped
+> in `BASELINE.md` and `suite_figures.json` (CI projected by the host-pin
+> relation from the measured CI-equivalent); a read pass replaces the
+> projection once the stamped tip's CI run is green. Next: confirm the stamped
+> tip's CI is green, read the figures, then land.
+
 > **2026-12-10, last: the audit backlog is CLOSED on `main` at `dc68d87`**
 > (figures stamped one docs-only commit later; full log in
 > [docs/SMALL_WINS_PLAN.md](../SMALL_WINS_PLAN.md)). Implemented:

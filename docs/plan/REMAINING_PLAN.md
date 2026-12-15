@@ -853,3 +853,42 @@ it moves no product behaviour:
 **Not done here:** push, tag, release, artifact upload, catalog PR (GitHubGert),
 and PyPI publication (needs the owner's account — no project, no token, no
 trusted publisher exists). The branch has no CI run.
+
+---
+
+## 12. 2026-12-11: generated-input guards for the PII spans and vault containment (in flight)
+
+Branch `props/pii-vault-props` (pushed to origin; not merged). First build
+test-only; a 2026-12-14 review-and-hardening round strengthened the guards and
+fixed one product defect the new parity property caught.
+
+- `tests/unit/test_pii_span_properties.py` - seeded generated text built from
+  PII-shaped fragments over the generic and `za` locale sets (including a
+  locale-only phone shape) pins: merged findings sorted and disjoint; every raw
+  match in exactly one merged span; each merged finding's representative
+  type/confidence is a raw member and secret classes win; `match` is exactly its
+  slice; `_merge_spans`/`_merge_findings` agree with an independent
+  interval-union reference over generated findings; redaction splices exactly
+  the selected spans over a `types`/`min_confidence`/`locales` matrix; and
+  `check_pii`'s report and redact modes agree with the scan.
+- `tests/test_vault.py::TestPathContainmentFuzz` - generated absolute,
+  traversal, separator, unicode and null-byte inputs: `resolve_path` either
+  raises `ValueError` or returns an absolute, already-resolved path inside the
+  vault; a sibling-prefix case, a generated accepted/refused balance and a
+  symlink escape are all pinned, and the absolute test covers `Path` and
+  `vault://` forms.
+- `plugins/entropicmem/scripts/pii.py` - `check_pii(mode="redact", locales=...)`
+  now forwards `locales` to `redact_pii`; locale-only findings were reported
+  but left unredacted under an explicit `redact_types` override. Pinned by the
+  generated parity property and `test_check_pii_redact_forwards_locale_packs`
+  in `tests/test_pii_write_policy.py`.
+
+Fourteen mutation classes red from byte copies (previous seven re-verified, seven
+new), each restored from a byte copy; targeted suites green on Python 3.10,
+3.11 and 3.12; `ruff check` clean; doc/privacy guards green. The first CI run on
+the pre-stamp tip was red on the figures-guard ancestry test alone (the
+documented pre-stamp shape); the full CI-equivalent suite was measured locally
+with that single red reconciled, and the figures are stamped in `BASELINE.md`
+and `suite_figures.json` at the docs commit with CI projected by the host-pin
+relation. A read pass replaces the projection once the stamped tip's CI is
+green; the branch stays unmerged until then.

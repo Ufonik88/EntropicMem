@@ -204,7 +204,8 @@ def check_pii(text: str, mode: str = "warn",
     if has_pii:
         if mode == "redact":
             result["text"] = redact_pii(text, types=redact_types,
-                                        min_confidence=min_confidence)
+                                        min_confidence=min_confidence,
+                                        locales=locales)
         elif mode == "block":
             result["blocked"] = True
 

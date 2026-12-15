@@ -624,6 +624,43 @@ points at.
 
 
 
+> **2026-12-11: a small property-test chunk is IN FLIGHT on `props/pii-vault-props`
+> (pushed to origin; not merged).** Two generated-input guards built on the two
+> invariants the write path trusts: the PII span algebra over seeded text
+> (`tests/unit/test_pii_span_properties.py`) and the vault path containment fuzz
+> (`tests/test_vault.py::TestPathContainmentFuzz`). Initial build: seven
+> mutation classes red from byte copies. The figures were unstamped until the
+> branch's CI run; detail in `docs/plan/NEXT_CHUNK.md`.
+>
+> **2026-12-14: review-and-hardening round on the same branch (pushed to
+> `origin/props/pii-vault-props`; not merged).** The review found the previous
+> build sampled the
+> generic pattern set only, never pinned the merged representative's
+> type/confidence, and let the vault fuzz accept an unresolved lexical path
+> (only the symlink test caught a missing `resolve()`, and it skips where
+> symlinks are unavailable). It also found a real product defect in the tests'
+> blind spot: `check_pii(mode="redact", locales=...)` passed `locales` to the
+> scan but not to `redact_pii`, so a locale-only finding was reported and left
+> unredacted when `redact_types` selected it. **Done:** the PII properties now
+> run over the generic and `za` locale sets (including a locale-only phone
+> shape), pin representative type/confidence and secret precedence, cover a
+> selection matrix of `types`/`min_confidence`/`locales`, compare `check_pii`'s
+> report/redact modes with the scan, and compare `_merge_spans`/`_merge_findings`
+> against an independent interval-union reference; the vault fuzz requires an
+> absolute, already-resolved result and a generated accepted/refused balance,
+> and the absolute test covers `Path` and `vault://` forms. **Fixed:**
+> `check_pii` forwards `locales` to `redact_pii`, pinned by the generated parity
+> property and a focused regression test in `tests/test_pii_write_policy.py`.
+> **Verified:** fourteen mutation classes red from byte copies (the previous
+> seven re-verified, plus seven new), every source restored byte-identical;
+> targeted suites green on Python 3.10, 3.11 and 3.12; `ruff check` clean;
+> doc/privacy guards green. The first CI run on the pre-stamp tip was red on the
+> figures-guard ancestry test alone (the documented pre-stamp shape). The record
+> is now stamped at the docs commit with the CI figure projected by the
+> host-pin relation from the measured CI-equivalent (the record and BASELINE are
+> the single source); a CI read replaces the projection, then the branch is
+> ready for review and landing.
+
 ---
 
 ## STOP HERE — S5 is complete (2026-10-17); EM-601 and EM-608 are complete (2026-10-18); the owner handed the gated calls to the agent the same day and they are made — chunk 38 (the content-ceiling fix), chunk 39 (EM-602, both slices) and chunk 40 (EM-603, the incremental index) are complete, and **chunk 41 (EM-604, opt-in ingestion of human vault edits) is COMPLETE (landed 2026-10-19 as `31a7323`); EM-603's 5k AC is de-flaked (landed 2026-10-19 as `adb1439`); EM-605 slice 1 (graph model / renderers / assets split) is COMPLETE (landed 2026-10-19 as `2fd7812`); **chunk 43, the slice-1 follow-up (packaging verified where it ships, figures measured not typed, the warm AC's absolute ceiling), is COMPLETE (landed 2026-10-19 as `5258b46`); **EM-605 slice 2.1 (entity nodes and typed relation edges) is committed locally at `69dc223` (2026-10-20), not pushed; slice 2.2 (the owner-only scope filter and its byte-level leak test) is committed locally at `1e5b739` (2026-10-20), not pushed — 13 mutation checks red and the leak test scans the whole JSON/HTML output — slice 2.3, the relation time window, is committed locally at `e08694a` (2026-10-20), not pushed — 17 mutation checks red — **slice 2.4, dashed superseded edges, is committed locally at `6936574` (2026-10-21), not pushed — 11 mutation checks red — slice 2.5, the 5k-node export AC, at `0c40385` (2026-10-21), not pushed — 5 mutation checks red — and **EM-606, graph server hardening round 2, at `575eb06` (2026-10-21), not pushed — 15 mutation checks red and one equivalent recorded — so the next card is EM-607 (ingest v2); nothing is pushed, and no CI run exists for any of it** *(That state was the 2026-10-21 morning: EM-605/EM-606 landed later that day at `73bed69`, and EM-607 — the card this paragraph calls next — is now landed too, at `5f0670c`.)*

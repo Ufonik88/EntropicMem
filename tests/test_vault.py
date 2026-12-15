@@ -5,6 +5,7 @@ Uses temporary directories — NEVER touches the live vault.
 """
 
 import os
+import random
 import sys
 import tempfile
 from pathlib import Path
@@ -341,6 +342,94 @@ class TestPathContainment:
         with pytest.raises(ValueError):
             vault.delete_note(Path(bad))
         assert evil.read_text(encoding="utf-8") == "secret outside the vault"
+
+
+class TestPathContainmentFuzz:
+    """Generated inputs: resolve_path either refuses or stays inside the vault.
+
+    The contract is total: for ANY string, the result is a ``ValueError`` or a
+    path that is inside the vault root after resolution. The generator mixes
+    absolute forms, dot-dot chains, both separators, unicode, null bytes and a
+    sibling directory whose name shares the vault's prefix -- the shape a plain
+    ``startswith`` check wrongly accepts. The seed is fixed, so a failure is
+    reproducible.
+    """
+
+    _COMPONENTS = [
+        "..", ".", "Knowledge", "Index.md", "sub", "vault://", "/", os.sep,
+        "\\", "\x00", "🚀", " ", "-evil", "...", "//",
+    ]
+
+    def _assert_contained_or_refused(self, vault, relative):
+        try:
+            resolved = vault.resolve_path(relative)
+        except ValueError:
+            return False
+        assert resolved.is_absolute(), (
+            f"{relative!r} returned a relative path: {resolved}"
+        )
+        assert resolved == resolved.resolve(), (
+            f"{relative!r} returned an unresolved path: {resolved}"
+        )
+        assert vault._contains(resolved), (
+            f"{relative!r} resolved outside the vault: {resolved}"
+        )
+        assert resolved.is_relative_to(vault.root), (
+            f"{relative!r} resolved outside the vault: {resolved}"
+        )
+        assert resolved.resolve().is_relative_to(vault.root), (
+            f"{relative!r} resolves outside the vault: {resolved.resolve()}"
+        )
+        return True
+
+    def test_generated_paths_never_escape_the_vault(self, temp_vault):
+        vault, _ = temp_vault
+        rng = random.Random(20261211)
+        corpus = [
+            "../" + vault.root.name + "-evil/evil.md",
+            "vault://../" + vault.root.name + "-evil/evil.md",
+            str(vault.root.parent / "outside.md"),
+            "/etc/passwd",
+            "../outside.md",
+            "Knowledge/../../outside.md",
+            "vault:///etc/passwd",
+        ]
+        corpus.extend(
+            "".join(rng.choice(self._COMPONENTS) for _ in range(rng.randint(0, 6)))
+            for _ in range(300)
+        )
+        outcomes = [self._assert_contained_or_refused(vault, relative)
+                    for relative in corpus]
+        assert any(outcomes), "the generated corpus must include accepted paths"
+        assert not all(outcomes), "the generated corpus must include refused paths"
+
+    def test_absolute_inputs_are_always_refused(self, temp_vault):
+        vault, _ = temp_vault
+        raws = [
+            "/etc/passwd",
+            "//etc/passwd",
+            os.sep + "outside.md",
+            vault.root.as_posix() + "/Index.md",
+            "vault://" + vault.root.as_posix() + "/Index.md",
+        ]
+        for raw in raws:
+            with pytest.raises(ValueError):
+                vault.resolve_path(raw)
+        with pytest.raises(ValueError):
+            vault.resolve_path(vault.root / "Index.md")
+
+    def test_a_symlink_inside_the_vault_cannot_escape_it(self, temp_vault):
+        vault, _ = temp_vault
+        target = vault.root.parent / "outside-target"
+        target.mkdir(exist_ok=True)
+        (target / "evil.md").write_text("secret outside the vault", encoding="utf-8")
+        link = vault.root / "escape-link"
+        try:
+            link.symlink_to(target, target_is_directory=True)
+        except (OSError, NotImplementedError):
+            pytest.skip("symlinks are unavailable on this platform")
+        with pytest.raises(ValueError):
+            vault.resolve_path("escape-link/evil.md")
 
 
 # ── index tests ─────────────────────────────────────────────────────────────
