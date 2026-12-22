@@ -1,24 +1,26 @@
 # EntropicMem — MASTER TODO
 
-> **2026-12-22: EntropicMem 3.0.6 implementation pass complete locally on
-> branch `fix/3.0.6` (cut from `origin/main` at `310bcff`; uncommitted, not
-> pushed, not merged).** All plan cards 1.1–9.1 are implemented: Phase 1 quick
+> **2026-12-22: EntropicMem 3.0.6 implementation committed on `fix/3.0.6`
+> (`1a667be`, cut from `origin/main` at `310bcff`), pushed, PR #39 open —
+> not merged.** All plan cards 1.1–9.1 are implemented: Phase 1 quick
 > wins, Phase 2 write safety, Phase 3 config/access, Phase 4 jobs/embeddings/
 > retention/reconcile, Phase 5 forget cleanup + ULID ids, Phase 6 retrieval,
 > Phase 7 durability/encryption, Phase 8 docs + `tests/seams/` + CI updates, and
 > the 3.0.6 version bump/changelog. **Verification:** full suite green on Python
 > 3.12 and Python 3.10 (see `docs/plan/BASELINE.md`; figures stamped at
-> `310bcff`), `ruff check .` clean; GitHub CI has not run because the branch is
-> unpushed. **Not done (owner-gated in plan §10/§9.2):** tag/release/catalog
-> re-pin, the v3 live-store cutover, the embeddings prune run, merging blank-
-> profile rows, docs-size reduction and 3.1.0 candidates. Card 8.2's seam suite
-> covers all six areas, with recurring-job seam coverage on the four
-> `requeue_finished` producers (`project_vault`, `reindex_vault`,
-> `embed_backfill`, `reconcile`) rather than all twelve `KNOWN_JOB_TYPES`. Extra
-> existing test edits beyond 1.2/9.1: `test_em407_config.py`, `test_em407_wiring.py`,
+> `1a667be`), `ruff check .` clean; GitHub CI runs on PR #39. **Not done
+> (owner-approved in plan §10/§9.2):** tag/release/catalog re-pin, the v3
+> live-store cutover, the embeddings prune run, merging blank-profile rows,
+> docs-size reduction and 3.1.0 candidates. Card 8.2's seam suite covers all six
+> areas, with recurring-job seam coverage on the four `requeue_finished`
+> producers (`project_vault`, `reindex_vault`, `embed_backfill`, `reconcile`)
+> rather than all twelve `KNOWN_JOB_TYPES`. Extra existing test edits beyond
+> 1.2/9.1: `test_em407_config.py`, `test_em407_wiring.py`,
 > `test_em703_injection_policy.py`, `test_em_cli_on_v3.py`, `test_em_cli_refusals.py`
-> and `test_em_worker_cli.py` (see CHANGELOG/plan record). The live store and
-> the Marketplace entry are untouched.
+> and `test_em_worker_cli.py` (see CHANGELOG/plan record). Listing state checked
+> 2026-12-22: Hermes catalog live at 3.0.4 (`f406ef4`); OpenBot catalog main has
+> no entry and PR openbot-hub/openbot#35301 (3.0.5) is the only open listing
+> PR. The live store and Marketplace entry are untouched.
 
 **The single canonical "where are we" document.** Every agent reads this before
 and after any development task, on any harness. It is deliberately short and
@@ -743,7 +745,7 @@ stop-state: what is done, the evidence, and the exact counts.
 
 ---
 
-**Last reconciled:** 2026-12-22, against branch `fix/3.0.6` at `310bcff` (the 3.0.6 implementation pass is complete in the uncommitted working tree; this is the base commit it was cut from, not a claim of a commit or merge. The previous reconciliation was 2026-12-10, against branch `main` at `dc68d87`: the
+**Last reconciled:** 2026-12-22, against branch `fix/3.0.6` at `1a667be` (the 3.0.6 implementation commit, pushed for PR #39; not merged. The previous reconciliation was 2026-12-10, against branch `main` at `dc68d87`: the
 audit backlog closed: discoverability, hygiene and three measured perf
 wins, with the figures stamp one docs-only commit later; before them the
 dashboard-schema and engine-open wins at `fe0741b`, the figures read
@@ -1733,12 +1735,12 @@ Only the parts a later reader needs to know. The full ledger with commit SHAs is
 
 ## What is next
 
-**3.0.6 is implemented locally on `fix/3.0.6` and awaits the owner's handback
-(plan §9.2): review/commit/push, green CI on the exact SHA, then the owner's
-tag/release/catalog re-pin — none of those were performed.** The plan's
-owner-only items remain untouched: the v3 live-store cutover, the embeddings
-prune run, blank-profile row merge, docs-size cleanup and the 3.1.0
-candidates. The rest of this section is the prior maintenance record:
+**3.0.6 is committed on `fix/3.0.6` (`1a667be`), pushed, and PR #39 is open;
+CI runs on that PR. Next: review CI and, with the owner's approval (plan §9.2),
+tag/release/catalog re-pin; none of those release actions were performed.**
+The plan's owner-approved items remain untouched: the v3 live-store cutover,
+the embeddings prune run, blank-profile row merge, docs-size cleanup and the
+3.1.0 candidates. The rest of this section is the prior maintenance record:
 
 **The one card in flight is MNT W48, the weekly coverage card: `em/mcp_server.py` covered in-process on the local branch `w48/coverage-mcp-server` (24.7%→100%, 19 new tests, 10 mutation checks red), built and gated with the GitHub side handed to GitHubGert.** Outside that maintenance card, nothing agent-owned is left to build on `main`: S5–S9 are complete and the file is waiting on the owner's cutover and flip calls. The OpenBot bridge is on `main` —
 built at `bda39c6`, merged via PR #22 at `bba866f` (2026-11-22); the marketplace

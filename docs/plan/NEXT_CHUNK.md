@@ -1,13 +1,13 @@
 # EntropicMem: next steps (one chunk at a time)
 
-> **2026-12-22: EntropicMem 3.0.6 implementation pass complete locally on
-> branch `fix/3.0.6` (cut from `origin/main` at `310bcff`; uncommitted, not
-> pushed, not merged).** Cards 1.1–9.1 are implemented; full suite green on
-> Python 3.12 and 3.10 (figures in `BASELINE.md`/`suite_figures.json`),
-> `ruff check .` clean, GitHub CI not run (unpushed). **Next (owner handback,
-> plan §9.2):** review/commit/push and read CI on the exact SHA, then the
-> owner-only annotated tag `v3.0.6`, GitHub Release and catalog re-pin
-> (catalog currently pins 3.0.4 at `f406ef4`, verified live 2026-12-22). Not
+> **2026-12-22: EntropicMem 3.0.6 committed on `fix/3.0.6` (`1a667be`, cut
+> from `origin/main` at `310bcff`), pushed, PR #39 open — not merged.** Cards
+> 1.1–9.1 are implemented; full suite green on Python 3.12 and 3.10 (figures
+> in `BASELINE.md`/`suite_figures.json` at `1a667be`), `ruff check .` clean,
+> GitHub CI runs on PR #39. **Next (owner approval, plan §9.2):** read PR #39
+> CI, then the owner-approved annotated tag `v3.0.6`, GitHub Release and
+> catalog re-pin (Hermes catalog currently pins 3.0.4 at `f406ef4`; OpenBot
+> listing PR openbot-hub/openbot#35301 pins 3.0.5, verified 2026-12-22). Not
 > performed: release/tag/catalog PR, live-store cutover, embeddings prune,
 > blank-profile merge, docs-size cleanup, 3.1.0 candidates. Seam reduction:
 > recurring jobs covered the four `requeue_finished` producers, not all
