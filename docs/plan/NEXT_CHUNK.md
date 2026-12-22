@@ -1,11 +1,12 @@
 # EntropicMem: next steps (one chunk at a time)
 
-> **2026-12-22: EntropicMem 3.0.6 committed on `fix/3.0.6` (`e53add1`, cut
-> from `origin/main` at `310bcff`), pushed, PR #39 open — not merged.** Cards
-> 1.1–9.1 are implemented; full suite green on Python 3.12 and 3.10 (figures
-> in `BASELINE.md`/`suite_figures.json` at `1d38579`), `ruff check .` clean,
-> GitHub CI is green on PR #39 — all 13 jobs on `369688f`. **Next (owner
-> approval, plan §9.2):** merge PR #39, then the owner-approved annotated tag
+> **2026-12-22: EntropicMem 3.0.6 merged to `main` at `55496df` (PR #39,
+> fast-forward from `fix/3.0.6`, cut from `origin/main` at `310bcff`; branch
+> retained).** Cards 1.1–9.1 are implemented; full suite green on Python 3.12
+> and 3.10 (figures in `BASELINE.md`/`suite_figures.json` at `1d38579`),
+> `ruff check .` clean, GitHub CI was green on PR #39 — all 13 jobs on
+> `55496df` — and identity-guard is green on the main push of that exact SHA.
+> **Next (owner approval, plan §9.2):** the owner-approved annotated tag
 > `v3.0.6`, GitHub Release and catalog re-pin (Hermes catalog currently pins
 > 3.0.4 at `f406ef4`; OpenBot listing PR openbot-hub/openbot#35301 pins 3.0.5,
 > verified 2026-12-22). Not
