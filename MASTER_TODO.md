@@ -1,16 +1,17 @@
 # EntropicMem — MASTER TODO
 
-> **2026-12-22: EntropicMem 3.0.6 implementation committed on `fix/3.0.6`
-> (`e53add1`, cut from `origin/main` at `310bcff`), pushed, PR #39 open —
-> not merged.** All plan cards 1.1–9.1 are implemented: Phase 1 quick
+> **2026-12-22: EntropicMem 3.0.6 merged to `main` at `55496df` (PR #39,
+> fast-forward from `fix/3.0.6`, cut from `origin/main` at `310bcff`; branch
+> retained).** All plan cards 1.1–9.1 are implemented: Phase 1 quick
 > wins, Phase 2 write safety, Phase 3 config/access, Phase 4 jobs/embeddings/
 > retention/reconcile, Phase 5 forget cleanup + ULID ids, Phase 6 retrieval,
 > Phase 7 durability/encryption, Phase 8 docs + `tests/seams/` + CI updates, and
 > the 3.0.6 version bump/changelog. **Verification:** full suite green on Python
 > 3.12 and Python 3.10 (see `docs/plan/BASELINE.md`; figures stamped at
-> `1d38579`), `ruff check .` clean; GitHub CI is green on PR #39 — all 13 jobs
-> on `369688f`, including 3.10–3.14, lint, plugin-validate, windows-import,
-> evals-ci, perf-smoke, bench and identity-guard. **Not done
+> `1d38579`), `ruff check .` clean; GitHub CI was green on PR #39 — all 13 jobs
+> on `55496df`, including 3.10–3.14, lint, plugin-validate, windows-import,
+> evals-ci, perf-smoke, bench and identity-guard — and identity-guard is green
+> on the main push of that exact SHA. **Not done
 > (owner-approved in plan §10/§9.2):** tag/release/catalog re-pin, the v3
 > live-store cutover, the embeddings prune run, merging blank-profile rows,
 > docs-size reduction and 3.1.0 candidates. Card 8.2's seam suite covers all six
@@ -747,7 +748,7 @@ stop-state: what is done, the evidence, and the exact counts.
 
 ---
 
-**Last reconciled:** 2026-12-22, against branch `fix/3.0.6` at `1d38579` (the 3.0.6 figures read pass and run-id allowlist commit, pushed for PR #39; not merged. The previous reconciliation was 2026-12-10, against branch `main` at `dc68d87`: the
+**Last reconciled:** 2026-12-22, against branch `main` at `55496df` (PR #39 merged 3.0.6 to `main`; the previous reconciliation was 2026-12-10, against branch `main` at `dc68d87`: the
 audit backlog closed: discoverability, hygiene and three measured perf
 wins, with the figures stamp one docs-only commit later; before them the
 dashboard-schema and engine-open wins at `fe0741b`, the figures read
@@ -1737,10 +1738,10 @@ Only the parts a later reader needs to know. The full ledger with commit SHAs is
 
 ## What is next
 
-**3.0.6 is committed on `fix/3.0.6` (`e53add1`), pushed, and PR #39 is open;
-CI is green on `369688f` (all 13 jobs). Next: merge PR #39 and, with the owner's
-approval (plan §9.2), tag/release/catalog re-pin; none of those release actions
-were performed.**
+**3.0.6 is merged to `main` at `55496df` (PR #39, fast-forward); no open 3.0.6
+PR remains. Next, with the owner's approval (plan §9.2): the annotated tag
+`v3.0.6`, GitHub Release and Hermes/OpenBot catalog re-pins; none of those
+release actions were performed.**
 The plan's owner-approved items remain untouched: the v3 live-store cutover,
 the embeddings prune run, blank-profile row merge, docs-size cleanup and the
 3.1.0 candidates. The rest of this section is the prior maintenance record:
