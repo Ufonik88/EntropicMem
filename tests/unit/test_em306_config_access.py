@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import importlib.util
 import json
 import sys
 from pathlib import Path
@@ -130,6 +131,7 @@ def test_scope_mode_auto_maps_to_empty_flat_value(tmp_path):
         provider.shutdown()
 
 
+@pytest.mark.skipif(importlib.util.find_spec("yaml") is None, reason="PyYAML not installed")
 def test_identity_reads_nested_scope_mode(tmp_path):
     cfg = tmp_path / "config.yaml"
     cfg.write_text(

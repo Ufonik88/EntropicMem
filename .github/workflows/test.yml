@@ -240,9 +240,12 @@ jobs:
           TMP_HOME="$(mktemp -d)"
           trap 'rm -rf "$TMP_HOME"' EXIT
           export HERMES_HOME="$TMP_HOME"
+          export ENTROPICMEM_VAULT_PATH="$TMP_HOME/vault"
+          export ENTROPICMEM_INDEX_DB="$TMP_HOME/index.db"
+          export ENTROPICMEM_MEMORY_DB="$TMP_HOME/entropicmem/memory.db"
           cd /tmp
           entropicmem --version
-          entropicmem init --vault "$TMP_HOME/vault" --index-db "$TMP_HOME/index.db"
+          entropicmem init --vault "$ENTROPICMEM_VAULT_PATH" --index-db "$ENTROPICMEM_INDEX_DB"
           entropicmem doctor
           entropicmem graph export --output-dir "$TMP_HOME/export"
           test -f "$TMP_HOME/export/graph.html"
