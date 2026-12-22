@@ -143,6 +143,9 @@ ALLOWED_NON_RESOLVING: Dict[str, str] = {
     # The small-wins landing's main push run: the 3.12 job log that read the
     # projected figure back exactly (BASELINE.md's figures read pass).
     "48497885620": "GitHub Actions run id, not a commit: the 2026-12-10 small-wins landing run whose 3.12 log read the projection back",
+    # The 3.0.6 PR #39 branch run: the 3.12 job log the current figures of
+    # record are read from (BASELINE.md).
+    "51100672831": "GitHub Actions run id, not a commit: the 2026-12-22 3.0.6 PR #39 run whose 3.12 log read 3624 / 4 / 2",
     # The host-surface patch's CI run (the 3.0.1 figures read pass).
     "38775407380": "GitHub Actions run id, not a commit: the 2026-10-15 guard flap",
     # Same shape, same reason: EM-608's draft cites the 2026-10-18 warm-p95 flap's

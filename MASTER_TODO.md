@@ -8,7 +8,9 @@
 > Phase 7 durability/encryption, Phase 8 docs + `tests/seams/` + CI updates, and
 > the 3.0.6 version bump/changelog. **Verification:** full suite green on Python
 > 3.12 and Python 3.10 (see `docs/plan/BASELINE.md`; figures stamped at
-> `e53add1`), `ruff check .` clean; GitHub CI runs on PR #39. **Not done
+> `e53add1`), `ruff check .` clean; GitHub CI is green on PR #39 — all 13 jobs
+> on `369688f`, including 3.10–3.14, lint, plugin-validate, windows-import,
+> evals-ci, perf-smoke, bench and identity-guard. **Not done
 > (owner-approved in plan §10/§9.2):** tag/release/catalog re-pin, the v3
 > live-store cutover, the embeddings prune run, merging blank-profile rows,
 > docs-size reduction and 3.1.0 candidates. Card 8.2's seam suite covers all six
@@ -1736,8 +1738,9 @@ Only the parts a later reader needs to know. The full ledger with commit SHAs is
 ## What is next
 
 **3.0.6 is committed on `fix/3.0.6` (`e53add1`), pushed, and PR #39 is open;
-CI runs on that PR. Next: review CI and, with the owner's approval (plan §9.2),
-tag/release/catalog re-pin; none of those release actions were performed.**
+CI is green on `369688f` (all 13 jobs). Next: merge PR #39 and, with the owner's
+approval (plan §9.2), tag/release/catalog re-pin; none of those release actions
+were performed.**
 The plan's owner-approved items remain untouched: the v3 live-store cutover,
 the embeddings prune run, blank-profile row merge, docs-size cleanup and the
 3.1.0 candidates. The rest of this section is the prior maintenance record:

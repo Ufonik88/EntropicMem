@@ -6,7 +6,7 @@ All notable changes to EntropicMem are documented here. The format follows Keep 
 
 ## [3.0.6] - 2026-12-22
 
-**Verification:** full suite green on Python 3.12 and Python 3.10 at 3625 / 3 / 2; CI 3623 / 5 / 2, projected by the host-pin relation until a CI run reads it; `ruff check .` clean; figures recorded in `docs/plan/BASELINE.md` and `docs/plan/suite_figures.json` at commit `e53add1` on `fix/3.0.6` (the figures' CI read pass remains open).
+**Verification:** full suite green on Python 3.12 and Python 3.10 at 3626 / 2 / 2; bare 3524 / 25 / 2 and digest 3525 / 24 / 2; CI **3624 / 4 / 2**, read from the `test (3.12)` job log of run `51100672831` (all 13 jobs green on `369688f`); `ruff check .` clean; figures recorded in `docs/plan/BASELINE.md` and `docs/plan/suite_figures.json` at commit `e53add1` on `fix/3.0.6`.
 
 ### Changed
 

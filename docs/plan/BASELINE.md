@@ -26,13 +26,13 @@ other three.
 
 | Environment | Command | Triple |
 |---|---|---|
-| **CI, `test` job, Python 3.12** (the figure of record) | `pytest -q tests/` | **3623 passed, 5 skipped, 2 xfailed** *(projected by the host-pin relation from the measured CI-equivalent below; the landing run's `test (3.12)` leg reads it and a read pass replaces the projection)* |
-| This box, bare (`.venv311`, no extras) | `pytest -q tests/` | **3528 passed, 21 skipped, 2 xfailed** |
-| This box, + the private digest list | `ENTROPICMEM_PRIVACY_DIGESTS_FILE=… pytest -q` | **3529 passed, 20 skipped, 2 xfailed** |
-| This box, CI-equivalent (`.venv` 3.12 + extras + digest) | `pytest -q tests/` | **3625 passed, 3 skipped, 2 xfailed** |
-| This box, Python 3.10 (`.venv310`, CI pins) | `pytest -q tests/` | **3625 passed, 3 skipped, 2 xfailed** |
+| **CI, `test` job, Python 3.12** (the figure of record) | `pytest -q tests/` | **3624 passed, 4 skipped, 2 xfailed** *(read from the `test (3.12)` job log of run `51100672831` on `369688f`; all 13 jobs green on that exact SHA)* |
+| This box, bare (`.venv311`, no extras) | `pytest -q tests/` | **3524 passed, 25 skipped, 2 xfailed** |
+| This box, + the private digest list | `ENTROPICMEM_PRIVACY_DIGESTS_FILE=… pytest -q` | **3525 passed, 24 skipped, 2 xfailed** |
+| This box, CI-equivalent (`.venv` 3.12 + extras + digest) | `pytest -q tests/` | **3626 passed, 2 skipped, 2 xfailed** |
+| This box, Python 3.10 (`.venv310`, CI pins) | `pytest -q tests/` | **3626 passed, 2 skipped, 2 xfailed** |
 
-Read as at `e53add1` (the 3.0.6 implementation plus CI portability fix on `fix/3.0.6`; cut from `origin/main` at `310bcff`, committed and pushed for PR #39, not merged; the complete tree adds 180 guards across cards 1.1–9.1 plus the `tests/seams/` matrix and CI checks). **The measured leg is the CI-equivalent, 3625 / 3 / 2:** the full suite ran green on this box on Python 3.12 (and on Python 3.10 at 3625 / 3 / 2, after fixing a test-side job-claim tie) with the three environment skips (two ops scripts, one private digest list). bare / digest / 3.10 are derived by the recorder's pinned relations; CI is **3623 / 5 / 2**, **projected** by the host-pin relation until a CI run's `test (3.12)` leg is read.
+Read as at `e53add1` (the 3.0.6 implementation plus CI portability fix on `fix/3.0.6`; cut from `origin/main` at `310bcff`, committed and pushed for PR #39, not merged; the complete tree adds 181 test cases across cards 1.1–9.1 plus the `tests/seams/` matrix and CI checks). **The measured legs are the CI-equivalent and Python 3.10, both 3626 / 2 / 2:** the full suite ran green on this box on Python 3.12 and 3.10 with the extras and the private digest list, the two environment skips being the two ops scripts. Bare is measured at **3524 / 25 / 2** (five additional cryptography-guarded durability tests skip without the security extra, and the digest test skips without the private list); digest is the bare tree plus that list at **3525 / 24 / 2**. CI is **3624 / 4 / 2**, **read** from the `test (3.12)` job log of run `51100672831`: the four CI skips are the two ops tests and the two absent-host pin tests, exactly the host-pin relation (−2 passed, +2 skipped from the CI-equivalent row).
 
 Read as at `28e2b63` (the squash merge of PR #37; the figures were measured on this same tree at `b24cd01` on `props/pii-vault-props` for the property-test review hardening: the generated PII/vault guards strengthened, the `check_pii` locale-forwarding fix and eleven new tests. `git diff b24cd01 28e2b63 -- tests conftest.py pyproject.toml` is empty, so the squash moved only history, not the suite: the re-anchor exists because 28e2b63 is now the newest suite-surface commit and the earlier recorded sha is no longer its ancestor). **The one measured leg is the CI-equivalent, 3445 / 2 / 2, reconciled by the pinned relations:** the full suite under CI's own install line and the private digest list ran on the box against this tree — **1 failed, 3444 passes, 2 skips, 2 xfails in 249.80s** — and the single red is the figures-guard read-as-at row this stamp resolves (the pre-stamp shape), so 3444 + 1 = 3445; the history agrees independently: the previous record's CI-equivalent was 3434 / 2 / 2 and this branch adds exactly +11 guards (7 generated PII properties, 3 vault containment fuzz tests, 1 locale-redaction regression), 3434 + 11 = 3445. bare / digest / 3.10 are derived by the measured +11 delta and the record carries `derived: true` with CI **3443 / 4 / 2**, **projected** by the host-pin relation — the branch has no read figure yet, so a CI run's `test (3.12)` leg reads it and a read pass replaces this projection.
 
@@ -597,21 +597,22 @@ files with `HOME` pointed at an empty directory, which reproduces CI exactly:
 The last two **pass** on a dev box that has a `hermes-agent` checkout, which is
 why the CI-equivalent local run shows only 2 skips and 2 more passes.
 
-**Bare's 20 skips** — the same four above (2 of them), plus the optional
-dependencies the bare venv does not install. Measured directly, file by file:
+**Bare's 25 skips** — the optional dependencies the bare venv does not install
+plus the two ops tests and the absent private digest list. Measured directly,
+file by file:
 
 | Reason | Skips | Files |
 |---|---|---|
 | `could not import 'fastapi'` | 5 | `test_graph_static.py`, `test_graph_server_v2_6.py`, `test_graph_server_titles.py`, `test_graph_server_security.py`, `test_graph_server_hardening_2.py` |
 | `cryptography not installed` | 7 | `test_security_decrypt_guard.py` (5), `test_phase11.py` (2) |
-| `could not import 'cryptography'` | 3 | `test_storage_modes.py` |
+| `could not import 'cryptography'` | 8 | `test_storage_modes.py` (3), `test_em306_durability.py` (5) |
 | `could not import 'numpy'` | 2 | `test_em_embedding_cache.py` |
 | internal ops workspace | 2 | `test_v2_1_8.py`, `test_v2_2_0.py` |
 | **private digest list not configured** | **1** | `tests/evals/test_no_personal_data.py` |
-| **Total** | **20** | |
+| **Total** | **25** | |
 
-Those eight dependency files are **+81 passed / −16 skipped** measured
-together (`43 passed, 16 skipped` bare vs `124 passed, 0 skipped` with extras).
+Those ten dependency files are **+101 passed / −22 skipped** measured
+together (`52 passed, 22 skipped` bare vs `153 passed, 0 skipped` with extras).
 
 **Why bare-with-digest shows 19, not 20.** `tests/evals/test_no_personal_data.py`
 skips when the private digest list is absent and **passes** when it is present —
@@ -649,18 +650,19 @@ tests for), which is infrastructure the repo does not have today; a runner canno
 manufacture the checkout without fetching and pinning a host, which is a release-
 adjacent decision. Until that job exists, a change touching the host contract must
 be verified on a box that has one — this box does, which is why the two pins show as
-*passes* in the CI-equivalent 3.12 row above; the 3.10 venv has no host checkout, so
-its row shows the same four skips as CI.
+*passes* in both the CI-equivalent 3.12 and Python 3.10 rows above; CI has no host
+checkout, so its row shows the four skips.
 
-**The full bare → CI ladder** (the small-wins merge adds +5 passed at every leg over the Orca stamp; the measured ladder below carries the rest):
+**The full bare → CI ladder** (the 3.0.6 tree adds 181 test cases over the previous
+record; the measured ladder below carries the rest):
 
 ```
-bare          3528 / 21 / 2
-+ extras      +96 passed, −17 skipped   (fastapi/crypto/numpy files)
+bare          3524 / 25 / 2
++ extras      +101 passed, −22 skipped   (fastapi/crypto/numpy files incl. the five durability crypto guards)
 + digest list +1 passed,  −1 skipped    (test_no_personal_data.py)
-= CI-equiv    3625 /  3 / 2
+= CI-equiv    3626 /  2 / 2
 − host pins   −2 passed,  +2 skipped    (the two hermes-agent tests skip in CI)
-= CI          3623 /  5 / 2   (projected by the host-pin relation)
+= CI          3624 /  4 / 2   (read from run 51100672831's test (3.12) log at 369688f)
 ```
 
 ## Citing CI evidence — one trap
