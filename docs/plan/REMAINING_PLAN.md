@@ -16,7 +16,7 @@
 > dated LIKE recall; encryption coverage/refusals/liveness; docs truth;
 > `tests/seams/` + CI CLI/build/Windows checks; version bump to 3.0.6 and
 > CHANGELOG. **Verification:** full suite green on Python 3.12 and 3.10
-> (figures in `BASELINE.md`/`suite_figures.json` at `e53add1`), `ruff check .`
+> (figures in `BASELINE.md`/`suite_figures.json` at `1d38579`), `ruff check .`
 > clean; GitHub CI is green on PR #39 — all 13 jobs on `369688f`.
 > **Skipped/deferred (owner-approved in plan
 > §10/§9.2):** release/tag/catalog re-pin (§9.2), live-store cutover,

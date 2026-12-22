@@ -3,7 +3,7 @@
 > **2026-12-22: EntropicMem 3.0.6 committed on `fix/3.0.6` (`e53add1`, cut
 > from `origin/main` at `310bcff`), pushed, PR #39 open — not merged.** Cards
 > 1.1–9.1 are implemented; full suite green on Python 3.12 and 3.10 (figures
-> in `BASELINE.md`/`suite_figures.json` at `e53add1`), `ruff check .` clean,
+> in `BASELINE.md`/`suite_figures.json` at `1d38579`), `ruff check .` clean,
 > GitHub CI is green on PR #39 — all 13 jobs on `369688f`. **Next (owner
 > approval, plan §9.2):** merge PR #39, then the owner-approved annotated tag
 > `v3.0.6`, GitHub Release and catalog re-pin (Hermes catalog currently pins

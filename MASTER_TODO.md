@@ -8,7 +8,7 @@
 > Phase 7 durability/encryption, Phase 8 docs + `tests/seams/` + CI updates, and
 > the 3.0.6 version bump/changelog. **Verification:** full suite green on Python
 > 3.12 and Python 3.10 (see `docs/plan/BASELINE.md`; figures stamped at
-> `e53add1`), `ruff check .` clean; GitHub CI is green on PR #39 — all 13 jobs
+> `1d38579`), `ruff check .` clean; GitHub CI is green on PR #39 — all 13 jobs
 > on `369688f`, including 3.10–3.14, lint, plugin-validate, windows-import,
 > evals-ci, perf-smoke, bench and identity-guard. **Not done
 > (owner-approved in plan §10/§9.2):** tag/release/catalog re-pin, the v3
@@ -747,7 +747,7 @@ stop-state: what is done, the evidence, and the exact counts.
 
 ---
 
-**Last reconciled:** 2026-12-22, against branch `fix/3.0.6` at `e53add1` (the 3.0.6 implementation commit, pushed for PR #39; not merged. The previous reconciliation was 2026-12-10, against branch `main` at `dc68d87`: the
+**Last reconciled:** 2026-12-22, against branch `fix/3.0.6` at `1d38579` (the 3.0.6 figures read pass and run-id allowlist commit, pushed for PR #39; not merged. The previous reconciliation was 2026-12-10, against branch `main` at `dc68d87`: the
 audit backlog closed: discoverability, hygiene and three measured perf
 wins, with the figures stamp one docs-only commit later; before them the
 dashboard-schema and engine-open wins at `fe0741b`, the figures read
