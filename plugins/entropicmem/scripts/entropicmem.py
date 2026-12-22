@@ -62,7 +62,7 @@ from em.ingest import (  # noqa: E402 (EM-607 ingest v2)
     queue_claims,
 )
 from em.store.db import open_db  # noqa: E402 (audit verify opens read-only)
-from em.store.locking import FileLock  # noqa: E402 (EM-202: portable lock probe)
+from em.util.fsperm import chmod_posix  # noqa: E402 (private capsule mode)
 from em_internal.index import VaultIndex  # noqa: E402
 from em_internal.retrieval import EMBEDDER_AVAILABLE, retrieve_composed  # noqa: E402
 from em_internal.vault import (  # noqa: E402
@@ -87,12 +87,16 @@ def validate_domain(domain: str) -> str:
     return safe or "Knowledge"
 
 def validate_entropic_id(eid: str) -> str:
-    """Validate entropic_id format (16-char hex)."""
+    """Validate an entropic_id: legacy 16-char hex or v3 ``mem_<ULID>``."""
     if not eid:
         return ""
     import re
-    if re.fullmatch(r'[a-f0-9]{16}', eid.lower()):
+    eid = str(eid).strip()
+    if re.fullmatch(r'[a-fA-F0-9]{16}', eid):
         return eid.lower()
+    match = re.fullmatch(r'(?i)mem_([0-9A-HJKMNP-TV-Z]{26})', eid)
+    if match:
+        return "mem_" + match.group(1).upper()
     raise ValueError(f"Invalid entropic_id format: {eid}")
 
 def validate_url(url: str) -> str:
@@ -359,15 +363,22 @@ def cmd_init(args) -> int:
     if skipped:
         print(f"  Skipped:    {', '.join(skipped)} (use --force to overwrite)")
     print(f"  Domains:    {', '.join(DEFAULT_DOMAINS)}")
-    print(
-        "\nOptional: keep background jobs (backup, consolidation) flowing — "
-        "add an hourly Hermes cron entry:"
-    )
-    print("  hermes cron create --schedule '0 * * * *' \\")
-    print(
-        "    --prompt 'Run the EntropicMem worker: python3 "
-        "~/.hermes/plugins/entropicmem/scripts/entropicmem.py worker run --once'"
-    )
+    try:
+        from em.facade.select import V3, store_kind
+
+        is_v3 = memory_path.is_file() and store_kind(memory_path) == V3
+    except Exception:
+        is_v3 = False
+    if is_v3:
+        print(
+            "\nOptional: keep background jobs (backup, worker maintenance) flowing — "
+            "add an hourly Hermes cron entry:"
+        )
+        print("  hermes cron create --schedule '0 * * * *' \\")
+        print(
+            "    --prompt 'Run the EntropicMem worker: python3 "
+            "~/.hermes/plugins/entropicmem/scripts/entropicmem.py worker run --max-seconds 120'"
+        )
     print("\nNext: entropicmem ingest <source>  or  entropicmem query \"topic\"")
     return 0
 
@@ -460,7 +471,6 @@ def _engine(db: "Path | None" = None):
 #: trace is not.
 _V3_UNAVAILABLE = {
     "triple": "knowledge triples arrive with S5",
-    "embed --rebuild": "the embeddings rebuild arrives with S3 (EM-303)",
     "memory project": "vault projection arrives with S6",
     "publish": "the shared publish store arrives with S5",
     "pull": "the shared publish store arrives with S5",
@@ -987,12 +997,13 @@ def cmd_ingest_pile(args) -> int:
         title = vault.sanitize(p.stem)
         all_titles.append(title)
         key_points = [line.strip() for line in text.split("\n") if line.strip() and len(line.strip()) > 20][:10]
+        links = [f"- [[{t}]]" for t in all_titles if t != title][:10]
         lit_body = (
             f"**Source:** {f}\n\n"
             f"## Key Points\n"
             + "\n".join(f"- {pt[:200]}" for pt in key_points)
             + "\n\n## Links\n"
-            + "\n".join(f"- [[{t}]]" for t in all_titles if t != title)[:10]
+            + "\n".join(links)
             + "\n"
         )
         lit_path = vault.write_note("inbox", f"Lit - {title}", lit_body, tags=["literature","pile-ingested","auto-ingested"], source=str(f), domain=domain, note_type="literature")
@@ -1358,7 +1369,9 @@ def cmd_remember(args) -> int:
     domain = args.domain or "Knowledge"
     tags = args.tags.split(",") if args.tags else ["durable", "agent"]
     title = Vault.make_title(args.fact) or "Fact"
-    body = (f"## Fact\n{args.fact}\n\n## Source\n- Agent (EntropicMem remember)\n\n## Links\n- [[{domain}/Index]]\n- [[Wiki-Cache]]\n")
+    from em.vault.notes import note_body
+
+    body = note_body(args.fact, domain)
     engine = _engine()
     eid = engine.remember(content=args.fact, title=title, domain=domain, tags=tags, source="agent")
     path = vault.write_note(domain, title, body, tags=tags, domain=domain, frontmatter={"entropic_id": eid})
@@ -1382,23 +1395,38 @@ def cmd_forget(args) -> int:
     except ValueError as e:
         print(f"Error: {e}", file=sys.stderr)
         return 1
-    vault = Vault(vault_path)
-    index = VaultIndex(index_path)
+    from em.vault.notes import remove_notes_for_memory
+
     engine = _engine()
-    engine.forget(eid, confirm=bool(getattr(args, "confirm", False)))
-    found = None
-    for rel in vault.list_notes():
-        note = vault.read_note(rel)
-        if note.entropic_id == eid or note.note_id == eid:
-            found = rel
-            break
-    if found:
-        index.delete_note(str(found))
-        vault.delete_note(found)
-        print(f"Forgot vault note: {found}")
-    else:
+    fact = None
+    try:
+        fact = engine.get_fact(eid)
+    except Exception:
+        fact = None
+    try:
+        engine.forget(eid, confirm=bool(getattr(args, "confirm", False)))
+    except ValueError as e:
+        print(f"Error: {e}", file=sys.stderr)
+        engine.close()
+        return 1
+    except Exception as e:
+        print(f"Error: {type(e).__name__}: {e}", file=sys.stderr)
+        engine.close()
+        return 1
+    outcome = remove_notes_for_memory(
+        vault_path=vault_path,
+        index_db=index_path,
+        entropic_ids=[eid, getattr(fact, "id", "")],
+        content=getattr(fact, "content", "") or "",
+        domain=getattr(fact, "domain", "Knowledge") or "Knowledge",
+    )
+    for kept in outcome["kept"]:
+        print(f"Vault note kept (edited by a person): {kept}")
+    if outcome["removed"]:
+        for rel in outcome["removed"]:
+            print(f"Forgot vault note: {rel}")
+    elif not outcome["kept"]:
         print(f"No vault note for id {eid} (memory engine updated if present)")
-    index.close()
     engine.close()
     return 0
 
@@ -1517,10 +1545,55 @@ def cmd_check_deps(args) -> int:
 
 # ── subcommand: embed (Phase 7) ──────────────────────────────────────────────
 
+def _configured_embedding_model() -> str:
+    try:
+        _, loaded = _doctor_config()
+        if loaded is not None:
+            return str(loaded.config.embeddings.model or "")
+    except Exception:
+        pass
+    try:
+        from em.config import Config
+
+        return str(Config().embeddings.model or "")
+    except Exception:
+        return ""
+
+
+def _rebuild_v3_embeddings() -> int:
+    """Delete the configured model's vectors and queue a fresh backfill."""
+    from em.store.db import Store
+    from em.store.jobs import JobQueue
+
+    path = _memory_db_path()
+    model = _configured_embedding_model()
+    if not model:
+        print("Error: no embeddings model configured.", file=sys.stderr)
+        return 1
+    store = Store(str(path))
+    try:
+        with store.transaction() as conn:
+            cur = conn.execute("DELETE FROM embeddings WHERE model=?", (model,))
+            removed = int(cur.rowcount or 0)
+            job_id = JobQueue(conn).enqueue(
+                "embed_backfill",
+                {"model": model},
+                dedupe_key=f"embed_backfill:{model}",
+                requeue_finished=True,
+            )
+    finally:
+        store.close()
+    print(
+        f"Embedding rebuild: removed {removed} vector row(s) for {model}; "
+        f"queued embed_backfill ({job_id})."
+    )
+    return 0
+
+
 def cmd_embed(args) -> int:
     """Rebuild or report embedding coverage."""
-    if args.rebuild:
-        _refuse_on_v3("embed --rebuild")
+    if args.rebuild and _store_is_v3():
+        return _rebuild_v3_embeddings()
     engine = _engine()
     if args.rebuild:
         result = engine.rebuild_embeddings()
@@ -1706,9 +1779,20 @@ def cmd_security(args) -> int:
         if len(passphrase) < 8:
             print("Error: passphrase must be at least 8 characters.", file=sys.stderr)
             return 1
+        vault_path, index_db = _resolve_env()
         try:
-            result = encrypt_db(db_path, passphrase)
+            result = encrypt_db(db_path, passphrase, vault_path=vault_path, index_db=index_db)
             print(f"Encrypted {result['encrypted_files']} files. DB is now locked.")
+            print(
+                f"  Covered: memory database, {result.get('vault_files', 0)} vault file(s) "
+                f"in {result.get('vault_path', vault_path)}, "
+                f"{result.get('backup_files', 0)} backup file(s) in {result.get('backup_dir', '')}"
+            )
+            if result.get("index_removed"):
+                print(
+                    "  Removed derived index.db (plaintext); rebuild search with "
+                    "'entropicmem index refresh' after disabling encryption."
+                )
             print("You will need this passphrase to access your data.")
             return 0
         except Exception as e:
@@ -1718,8 +1802,9 @@ def cmd_security(args) -> int:
     elif args.security_command == "disable":
         import getpass
         passphrase = getpass.getpass("Enter decryption passphrase: ")
+        vault_path, _index_db = _resolve_env()
         try:
-            result = decrypt_db(db_path, passphrase)
+            result = decrypt_db(db_path, passphrase, vault_path=vault_path)
             print(f"Decrypted {result['decrypted_files']} files. DB is now accessible.")
             return 0
         except ValueError:
@@ -1835,7 +1920,7 @@ def export_capsule(output: Path) -> dict:
         manifest = {
             "version": MANIFEST_VERSION,
             "exported_at": datetime.now(timezone.utc).isoformat(),
-            "db_path": str(db_path),
+            "db_path": db_path.name,
             "has_vault": has_vault,
             "schema_versions": {
                 "memory": _db_schema_versions(staging / "memory.db") if (staging / "memory.db").is_file() else None,
@@ -1848,6 +1933,7 @@ def export_capsule(output: Path) -> dict:
         info.size = len(manifest_bytes)
         tar.addfile(info, io.BytesIO(manifest_bytes))
 
+    chmod_posix(output, 0o600)
     return {"output": str(output), "manifest": manifest}
 
 
@@ -1864,13 +1950,14 @@ def _validate_capsule_member(member) -> None:
 
 
 def _provider_running(db_path: Path) -> bool:
-    """Best-effort live check: a running engine/provider holds the write lock.
+    """True while a provider/MCP process holds a live lock for this store.
 
-    EM-202: delegates to ``FileLock.probe`` so the check uses the same
-    mechanism as the holder on every platform (fcntl on POSIX, msvcrt on
-    Windows) and never creates the lock file.
+    Probes the per-process locks under ``<db dir>/live/`` (3.0.6 card 7.2)
+    and the legacy ``<db>.lock``. Unlocked leftovers are removed.
     """
-    return FileLock.probe(db_path.parent / f"{db_path.name}.lock")
+    from em.store.liveness import provider_running
+
+    return provider_running(db_path)
 
 
 def import_capsule(capsule_path: Path, *, trust_unverified: bool = False) -> dict:
@@ -1905,7 +1992,10 @@ def import_capsule(capsule_path: Path, *, trust_unverified: bool = False) -> dic
             _validate_capsule_member(member)
 
         by_name = {m.name: m for m in members}
-        manifest_file = tar.extractfile(by_name.get("manifest.json"))
+        manifest_member = by_name.get("manifest.json")
+        if manifest_member is None:
+            raise ValueError("invalid capsule (missing manifest.json)")
+        manifest_file = tar.extractfile(manifest_member)
         if manifest_file is None:
             raise ValueError("invalid capsule (missing manifest.json)")
         manifest = json.loads(manifest_file.read())
@@ -1931,7 +2021,9 @@ def import_capsule(capsule_path: Path, *, trust_unverified: bool = False) -> dic
                 if member.name == "manifest.json":
                     continue
                 want = (expected.get(member.name) or {}).get("sha256")
-                if want and _sha256_bytes((staging / member.name).read_bytes()) != want:
+                if not want:
+                    raise ValueError(f"invalid capsule (no checksum for {member.name!r})")
+                if _sha256_bytes((staging / member.name).read_bytes()) != want:
                     raise ValueError(f"checksum mismatch for {member.name!r}")
 
             # Chunk 51: checksums prove integrity, not compatibility. A store
@@ -1986,7 +2078,24 @@ def import_capsule(capsule_path: Path, *, trust_unverified: bool = False) -> dic
                 else:
                     raise ValueError(f"unexpected member in capsule: {name!r}")
                 target.parent.mkdir(parents=True, exist_ok=True)
-                shutil.move(str(staging / name), str(target))
+                # Stage beside the target (same directory -> same filesystem)
+                # and replace atomically; then remove a stale WAL/SHM for
+                # database targets so the old log cannot replay over the new
+                # file. The verified pre-import backup already captured it.
+                staged_target = target.with_name(target.name + ".importing")
+                shutil.copyfile(str(staging / name), str(staged_target))
+                try:
+                    chmod_posix(staged_target, 0o600)
+                except Exception:
+                    pass
+                if target in (db_path, index_db):
+                    for suffix in ("-wal", "-shm"):
+                        stale = target.with_name(target.name + suffix)
+                        try:
+                            stale.unlink(missing_ok=True)
+                        except OSError:
+                            pass
+                os.replace(staged_target, target)
 
     return {"imported_from": str(capsule_path), "manifest": manifest}
 
@@ -2200,10 +2309,17 @@ def _doctor_store(db_path: Path) -> list[_DoctorCheck]:
     else:
         try:
             kind = store_kind(db_path)
+            blank_profile = 0
             ro = _ro_connect(db_path)
             try:
                 integrity = ro.execute("PRAGMA integrity_check").fetchone()[0]
                 uv = int(ro.execute("PRAGMA user_version").fetchone()[0])
+                if kind == "v3":
+                    blank_profile = int(
+                        ro.execute(
+                            "SELECT COUNT(*) FROM memories WHERE scope_profile=''"
+                        ).fetchone()[0]
+                    )
             finally:
                 ro.close()
             status = "PASS"
@@ -2211,6 +2327,12 @@ def _doctor_store(db_path: Path) -> list[_DoctorCheck]:
             if kind == "v2":
                 detail += "; run 'memory upgrade --yes' to enable the v3 surface"
             checks.append((status, "store", detail))
+            if kind == "v3" and blank_profile:
+                checks.append((
+                    "WARN", "blank profile",
+                    f"{blank_profile} memory row(s) have scope_profile='' — reads resolve "
+                    "the profile to 'default'; doctor reports these, it does not rewrite them",
+                ))
         except Exception as exc:  # a store this build cannot open is a FAIL
             checks.append(("FAIL", "store", f"{db_path}: {type(exc).__name__}: {exc}"))
     return checks

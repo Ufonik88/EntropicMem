@@ -43,16 +43,16 @@ keeps this page and its fragments honest against that server.
 ## One-time setup
 
 **The release carries the server.** The server landed on `main` on 2026-11-22 and
-ships in the latest release, `v3.0.5` (2026-12-09), which declares the
+ships in the latest release, `v3.0.6` (2026-12-22), which declares the
 `entropicmem-mcp` console script. The package is not on PyPI, so install the
 wheel attached to the release — no registry account and no `git` needed:
 
 ```bash
-pipx install https://github.com/Ufonik88/EntropicMem/releases/download/v3.0.5/entropicmem-3.0.5-py3-none-any.whl
+pipx install https://github.com/Ufonik88/EntropicMem/releases/download/v3.0.6/entropicmem-3.0.6-py3-none-any.whl
 # or, in a project venv:
-python3 -m pip install https://github.com/Ufonik88/EntropicMem/releases/download/v3.0.5/entropicmem-3.0.5-py3-none-any.whl
+python3 -m pip install https://github.com/Ufonik88/EntropicMem/releases/download/v3.0.6/entropicmem-3.0.6-py3-none-any.whl
 # or, with git on the machine:
-pipx install "git+https://github.com/Ufonik88/EntropicMem@v3.0.5"
+pipx install "git+https://github.com/Ufonik88/EntropicMem@v3.0.6"
 ```
 
 From a source checkout, without installing:

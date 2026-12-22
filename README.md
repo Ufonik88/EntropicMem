@@ -29,7 +29,7 @@ A Hermes Agent memory provider and skill delivering a complete, standalone knowl
 | **Index** | Vault FTS5 plus graph edges powering cited retrieval |
 | **Visual graph** | Self-contained D3 galaxy HTML export with lazy wikilink resolution |
 | **MemoryProvider plugin** | 9 `entropicmem_*` tools and 6 lifecycle hooks wired into Hermes |
-| **MCP server** | The same nine tools over stdio for OpenBot and other MCP clients, with no network call |
+| **MCP server** | The same nine tools over stdio for OpenBot and other MCP clients, with no network call by default (optional Sentry error reporting is off unless `SENTRY_DSN` is set) |
 
 ## The v3 Line (In Development)
 
@@ -42,6 +42,11 @@ The storage and retrieval core is being rebuilt under `plugins/entropicmem/scrip
 | **EM-303** | Embedding backends, async embedding jobs and the vector cache: `fastembed` / `sentence-transformers` / `openai_compat`, model identity in `meta.embedding_model`, stale-model skips surfaced in search diagnostics |
 | **EM-410** | Cron & worker: the provider runs a background `JobWorker` — gated on `jobs.run_in_primary` / `jobs.run_in_cron`, bounded by `jobs.cron_budget_s`, held off while a turn's prefetch is in flight |
 | **EM-412** | Query embedding wired into the v3 read paths behind `embeddings.enabled`: one fail-soft seam (`em/embeddings/query.py`) serves the tool search path, `PrefetchService` and the facade's flag-on recall |
+
+**MCP homes already use v3.** New `entropicmem-mcp` homes (and any new install
+bootstrapped through the provider) are created as v3 stores today, with the full
+nine-tool surface from the first call. Existing Hermes stores stay on v2 until
+the owner-gated migration (`entropicmem memory upgrade --yes`).
 
 **How the query-embedding seam works (EM-412).** The provider builds one `QueryEmbedder` per session — only when `embeddings.enabled` is on and the store is v3 — and hands it to the three read sites. Every call runs the backend on a short-lived daemon thread the seam joins for at most `timeout_s`, **default 20 s** (matching `openai_compat`'s per-call socket timeout, so the local backends gain the hard bound they shipped without). A raise, a timeout or an unavailable service returns `None` and the caller serves the lexical result — hard fail-soft, so an embed can neither break nor stall a search. A call arriving while a previous embed is still running past its bound fast-fails instead of queueing behind it, so a hung backend costs one bound, not one per search. Calls are counted per session and summarized at `shutdown`, so a potentially paid backend's usage stays visible. With the flag off — or on a v2 store — no backend is selected and the served paths are byte-identical.
 
@@ -91,7 +96,7 @@ The agent fetches the repo, installs the skill and plugin, bootstraps the vault,
 ### Option C: `pip install` from the release wheel (engine + provider in one distribution)
 
 ```bash
-pip install https://github.com/Ufonik88/EntropicMem/releases/download/v3.0.5/entropicmem-3.0.5-py3-none-any.whl
+pip install https://github.com/Ufonik88/EntropicMem/releases/download/v3.0.6/entropicmem-3.0.6-py3-none-any.whl
 ```
 
 The wheel and the sdist are attached to every release by
@@ -139,7 +144,7 @@ brew install uv        # macOS; see uv's install page for Linux and Windows
 `https://github.com/Ufonik88/EntropicMem` → install and enable, then turn the
 server on under **Settings → MCP servers → From plugins**. The first launch
 builds the package once;
-`uvx --from "git+https://github.com/Ufonik88/EntropicMem@v3.0.5" entropicmem-mcp --version`
+`uvx --from "git+https://github.com/Ufonik88/EntropicMem@v3.0.6" entropicmem-mcp --version`
 pre-warms it. Full notes, the store location and the manual fallback:
 [docs/ORCA.md](docs/ORCA.md).
 
@@ -189,8 +194,8 @@ EntropicMem/
 ├── evals/                       # Eval framework: ci + hard suites, baselines, perf bench
 ├── benchmarks/                  # Frozen recall benchmark (corpus, probes, runner)
 ├── docs/                        # User-facing docs (see index below)
-├── tests/                       # 2,000+ tests
-└── .github/workflows/test.yml   # CI: pytest (3.10 to 3.13) + ruff + plugin validate
+├── tests/                       # 3,400+ tests
+└── .github/workflows/test.yml   # CI: pytest (3.10 to 3.14) + ruff + plugin validate
 ```
 
 The engine lives under `plugins/entropicmem/scripts/` so the plugin directory is self-contained: a catalog install (`hermes plugins install entropicmem`) carries the full engine with it. The skill directory holds only instructions, references, and vault templates.
@@ -308,9 +313,9 @@ OpenBot connects over a local MCP stdio server that exposes the same nine
 `entropicmem_*` tools. Nothing leaves the computer, and no key is needed:
 
 ```bash
-pipx install https://github.com/Ufonik88/EntropicMem/releases/download/v3.0.5/entropicmem-3.0.5-py3-none-any.whl
+pipx install https://github.com/Ufonik88/EntropicMem/releases/download/v3.0.6/entropicmem-3.0.6-py3-none-any.whl
 # or, with git on the machine:
-pipx install "git+https://github.com/Ufonik88/EntropicMem@v3.0.5"
+pipx install "git+https://github.com/Ufonik88/EntropicMem@v3.0.6"
 ```
 
 Then, in OpenBot: **Settings → MCP servers → Connect to a custom MCP**. Name it
@@ -322,8 +327,9 @@ The server also runs from a checkout with
 `PYTHONPATH=plugins/entropicmem/scripts python3 -m em.mcp_server`.
 
 Full guide: [docs/OPENBOT.md](docs/OPENBOT.md). Marketplace bundle:
-[`integrations/openbot/plugin.json`](integrations/openbot/plugin.json) (prepared,
-not submitted).
+[`integrations/openbot/plugin.json`](integrations/openbot/plugin.json)
+(submitted: [nightly-labs/openbot#17784](https://github.com/nightly-labs/openbot/pull/17784),
+against the `v3.0.3` release).
 
 ## Security
 
@@ -333,12 +339,15 @@ not submitted).
 - **Graph viewer:** note markdown is sanitized against stored XSS (rendered HTML from `marked` and lazy-fetched bodies pass a client-side sanitize pass).
 - **Graph server:** loopback-only bind enforced at startup; a non-loopback bind is refused unless `ENTROPICMEM_GRAPH_EXPOSE=1` explicitly opts in, and read endpoints then require the `X-EntropicMem-Token` header. `/refresh` always requires the token. The token is `ENTROPICMEM_GRAPH_TOKEN` or, when unset, a random per-run token written owner-only to `~/.hermes/entropicmem/graph_server.token`. A Host-header allowlist (DNS-rebinding guard) and a strict Content-Security-Policy apply to every response. `entropicmem graph serve` (stdlib, no token) enforces the same bind rule, Host allowlist and CSP, and serves only `graph.html`/`graph.json`. See [docs/VISUALIZER.md](docs/VISUALIZER.md).
 - **Destructive gates:** `forget` and `consolidate` require `--confirm`; both auto-backup before running.
+- **Forget removes the vault copy too:** `entropicmem_forget` / `entropicmem forget --confirm` removes the generated Markdown note (only when it is still agent-written and unchanged) and its index rows, and returns `vault_note_kept` or a warning if a human-edited note was left in place. The v3 store row moves to the terminal `deleted` state and stops being recalled; backups and version/audit history keep their copies.
+- **Transcript storage and retention (v3):** when `formation.mode` is not `off`, the provider appends redacted user/assistant text to `transcript_chunks` so the extraction jobs can read sealed windows; with the default `formation.mode: off` nothing is captured. Secrets are removed before storage, and the `maintenance` job deletes chunks older than `privacy.transcript_retention_days` (default 30), keeping chunks for sessions that still have an unsummarised episode.
+- **Encryption at rest (opt-in):** `entropicmem security enable` checkpoints the WAL and encrypts `memory.db`, the configured vault and every file under `backups/`, then removes the derived `index.db` (rebuild with `entropicmem index refresh` after disabling). While the marker exists, the store refuses to open or be created and the provider fails soft with no memory; `security disable` refuses to overwrite an existing plaintext `memory.db`. See [docs/BACKUP_RESTORE.md](docs/BACKUP_RESTORE.md).
 - **Audit log:** every write is append-only audited.
 - **Backups:** AES-256-CBC encrypted before cloud upload. See [docs/BACKUP_RESTORE.md](docs/BACKUP_RESTORE.md).
 
 ## Network Access
 
-EntropicMem's memory engine, vault and Hermes integration run locally and make no network calls. These are the exceptions, and each is either opt-in or triggered by you:
+EntropicMem's memory engine, vault and Hermes integration run locally and make no network calls by default (disabled embeddings select a no-op backend; no model is downloaded). These are the exceptions, and each is either opt-in or triggered by you:
 
 | What | When | Where it connects |
 |---|---|---|
@@ -348,6 +357,7 @@ EntropicMem's memory engine, vault and Hermes integration run locally and make n
 | Graph HTML (`graph export`) | when you open the exported file | the browser loads D3 (d3js.org), marked (cdn.jsdelivr.net) and fonts (fonts.googleapis.com, fonts.gstatic.com) |
 | `graph serve` / graph server | when you start it | none outbound; serves on loopback only by default |
 | Encrypted backup upload | when you run the backup job | your configured rclone remote |
+| Optional Sentry error reporting (MCP server) | only when `SENTRY_DSN` is set | your configured Sentry project endpoint (exception type/message/stack and MCP method only; never tool arguments or results) |
 
 Also: the shared publish store lives at `$HERMES_HOME/entropicmem-shared/` (the root home in profile mode), and `graph export` writes to `./export` in the current directory unless you pass `--output-dir`.
 
@@ -387,7 +397,7 @@ Each bullet names the store it applies to. The **v2 engine** is what the live st
 
 ## Requirements
 
-- Python 3.10+ (stdlib only for the core path)
+- Python 3.10+ (stdlib only for the core path; CI tests 3.10 to 3.14)
 - Optional: `sentence-transformers` for semantic search, `graphviz` for DOT export, `fastapi` + `uvicorn` for the graph server
 
 ## License

@@ -185,6 +185,8 @@ def scope_key(scope: Scope) -> str:
         scope.chat_type,
         scope.author,
         "1" if scope.is_owner else "0",
+        "1" if scope.guest else "0",
+        ",".join(scope.hidden_domains),
     )
     return hashlib.sha256("\x1f".join(parts).encode("utf-8")).hexdigest()
 
@@ -437,7 +439,10 @@ class PrefetchService:
         self._idf_cache = VocabularyCache()
 
         self._cache: "OrderedDict[Tuple[str, str, str, str], _CacheEntry]" = OrderedDict()
-        self._recent: Dict[str, int] = {}
+        # Dedup history is keyed by (session_id, scope_key, memory_id): one
+        # author's injection must not hide a memory from another author in a
+        # group chat, nor carry over into another session.
+        self._recent: Dict[Tuple[str, str, str], int] = {}
         self._turn = 0
 
         self._job_lock = threading.Lock()
@@ -627,7 +632,10 @@ class PrefetchService:
                         self._cache.popitem(last=False)
 
             turn = self._turn = self._turn + 1
-            kept = self._dedup_filter(entry.items, entry.pinned, turn)
+            scope_key_value = scope_key(scope)
+            kept = self._dedup_filter(
+                entry.items, entry.pinned, turn, session_id, scope_key_value
+            )
             # slice 2: session topic soft signal (+0.05 for sharing an entity)
             kept = self._apply_topic_bonus(kept, session_id, scope_conn=conn, pinned=entry.pinned)
             chosen = pack_chosen(kept, budget=self._token_budget, on_flagged="mark", cite="full")
@@ -647,7 +655,7 @@ class PrefetchService:
             )
             for row in injected:
                 if row.owner_type == MEMORY:
-                    self._recent[row.owner_id] = turn
+                    self._recent[(session_id, scope_key_value, row.owner_id)] = turn
             self._prune_recent(turn)
 
         partial = bool(retrieval is not None and retrieval.partial)
@@ -711,19 +719,22 @@ class PrefetchService:
         items: Sequence[PackItem],
         pinned: FrozenSet[str],
         turn: int,
+        session_id: str,
+        scope_digest: str,
     ) -> List[PackItem]:
         """§4.2's rule, for memories only.
 
         A memory injected in any of the last ``dedup_turns`` turns is skipped
         unless its score ≥ 0.8 and it was injected more than 2 turns ago;
         pinned constraints re-show only every ``constraint_repeat_turns`` turns.
+        History is per ``(session_id, scope_key, memory_id)``.
         """
         kept: List[PackItem] = []
         for item in items:
             if item.owner_type != MEMORY:
                 kept.append(item)
                 continue
-            last = self._recent.get(item.owner_id)
+            last = self._recent.get((session_id, scope_digest, item.owner_id))
             if last is None:
                 kept.append(item)
                 continue
@@ -741,7 +752,7 @@ class PrefetchService:
     def _prune_recent(self, turn: int) -> None:
         horizon = max(self._dedup_turns, self._constraint_repeat_turns) + 1
         self._recent = {
-            owner_id: last for owner_id, last in self._recent.items() if turn - last <= horizon
+            key: last for key, last in self._recent.items() if turn - last <= horizon
         }
 
     # -- the generator watchdog -------------------------------------------

@@ -412,6 +412,17 @@ def build_provider(
         agent_context="primary",
         agent_identity="default",
     )
+    # 3.0.6 (7.3): an encrypted store is refused at MCP startup with one clear
+    # error instead of being served as empty memory or overwritten.
+    memory_path = provider._memory_db
+    if memory_path is not None:
+        from em.facade.select import store_encrypted
+
+        if store_encrypted(memory_path):
+            from em_internal.security import ENCRYPTED_STORE_ERROR
+
+            provider.shutdown()
+            raise RuntimeError(ENCRYPTED_STORE_ERROR)
     # A brand-new MCP home gets the v3 store, so the full nine-tool surface works
     # from the first call. An existing store is served exactly as it is: a v2
     # store is never migrated here, because that cutover is a deliberate act.

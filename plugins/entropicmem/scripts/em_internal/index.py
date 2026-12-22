@@ -644,12 +644,17 @@ class VaultIndex:
         self._maybe_commit()
 
     def delete_note(self, note_id: str) -> None:
-        """Remove a note from the index and its edges."""
-        self.db.execute("DELETE FROM notes_fts WHERE note_id = ?", (note_id,))
-        self.db.execute("DELETE FROM notes_meta WHERE note_id = ?", (note_id,))
+        """Remove a note from the index and its edges.
+
+        Accepts a vault-relative path with or without ``.md`` (or a
+        ``vault://`` prefix) and normalises it to the one note-id rule.
+        """
+        canonical = note_id_for_path(str(note_id).removeprefix("vault://"))
+        self.db.execute("DELETE FROM notes_fts WHERE note_id = ?", (canonical,))
+        self.db.execute("DELETE FROM notes_meta WHERE note_id = ?", (canonical,))
         self.db.execute(
             "DELETE FROM graph_edges WHERE source_id = ? OR target_id = ?",
-            (note_id, note_id),
+            (canonical, canonical),
         )
         self._maybe_commit()
 
@@ -697,7 +702,7 @@ class VaultIndex:
                 notes_fts.importance,
                 notes_fts.tags,
                 notes_meta.path,
-                snippet(notes_fts, 4, '[HL]', '[/HL]', '...', 32) AS snippet,
+                snippet(notes_fts, 3, '[HL]', '[/HL]', '...', 32) AS snippet,
                 rank
             FROM notes_fts
             JOIN notes_meta ON notes_fts.note_id = notes_meta.note_id

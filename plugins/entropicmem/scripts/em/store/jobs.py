@@ -151,8 +151,15 @@ class JobQueue:
         priority: int = DEFAULT_PRIORITY,
         run_after: datetime | None = None,
         max_attempts: int = DEFAULT_MAX_ATTEMPTS,
+        requeue_finished: bool = False,
     ) -> str:
         """Add a job, or refresh the queued/failed job holding ``dedupe_key``.
+
+        With ``requeue_finished=True`` a recurring key is not blocked by
+        history: a ``done``/``dead`` row keeps its record but loses the key
+        (``dedupe_key = NULL``) and a fresh row is inserted under it; a
+        ``running`` row gets a follow-up key ``<key>:next`` so work requested
+        mid-run is not lost. Default ``False`` keeps the one-off semantics.
 
         Returns the id of the row that now represents the work.
         """
@@ -164,17 +171,36 @@ class JobQueue:
         when = to_iso(run_after) if run_after is not None else now
         body = _dumps(payload or {})
         if dedupe_key is not None:
-            row = self._conn.execute(
-                "SELECT id, status FROM jobs WHERE dedupe_key=?", (dedupe_key,)
-            ).fetchone()
-            if row is not None:
-                if row["status"] in ("queued", "failed"):
+            key = dedupe_key
+            for _ in range(16):
+                row = self._conn.execute(
+                    "SELECT id, status FROM jobs WHERE dedupe_key=?", (key,)
+                ).fetchone()
+                if row is None:
+                    dedupe_key = key
+                    break
+                status = row["status"]
+                if status in ("queued", "failed"):
                     self._conn.execute(
                         "UPDATE jobs SET payload=?, run_after=?, priority=?, updated_at=?"
                         " WHERE id=?",
                         (body, when, priority, now, row["id"]),
                     )
+                    return row["id"]
+                if not requeue_finished:
+                    return row["id"]
+                if status in ("done", "dead"):
+                    self._conn.execute(
+                        "UPDATE jobs SET dedupe_key=NULL WHERE id=?", (row["id"],)
+                    )
+                    dedupe_key = key
+                    break
+                if status == "running":
+                    key = f"{key}:next"
+                    continue
                 return row["id"]
+            else:
+                dedupe_key = key
         job_id = new_id("job")
         self._conn.execute(
             "INSERT INTO jobs (id, type, payload, dedupe_key, status, priority, attempts,"

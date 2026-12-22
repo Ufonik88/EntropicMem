@@ -177,6 +177,31 @@ def token_cosine(left: str, right: str) -> float:
 # --- the decision ------------------------------------------------------------
 
 
+#: 4.7: attributes where a new value really replaces the old one. ``uses``,
+#: ``prefers`` and ``runs on`` can all be true at once and must not supersede.
+_SINGLE_VALUED_ATTRIBUTES = frozenset(
+    {"lives in", "works at", "works for", "moved to", "switched to", "costs"}
+)
+_PRONOUN_SUBJECTS = frozenset(
+    {"it", "this", "that", "they", "these", "those", "he", "she", "we", "i", "you"}
+)
+
+
+def _is_single_valued(attribute: Attribute, other: Optional[Attribute] = None) -> bool:
+    if attribute.attribute in ("is", "are"):
+        return bool(attribute.subject) and attribute.subject not in _PRONOUN_SUBJECTS
+    if attribute.attribute in ("uses", "runs on"):
+        # The same subject using a different *version/number* of the same thing
+        # is a changed fact (Postgres 15 -> 16); two different tools can both
+        # be true (Slack and Jira), so only a numeric change supersedes.
+        if other is None:
+            return False
+        left = re.findall(r"\d+(?:\.\d+)?", attribute.value)
+        right = re.findall(r"\d+(?:\.\d+)?", other.value)
+        return bool(left and right and left != right)
+    return attribute.attribute in _SINGLE_VALUED_ATTRIBUTES
+
+
 def decide(
     candidate: Mapping[str, Any],
     neighbours: Sequence[Mapping[str, Any]],
@@ -203,7 +228,12 @@ def decide(
     if mine is not None:
         for neighbour in neighbours:
             theirs = extract_attribute(str(neighbour.get("content") or ""))
-            if theirs is not None and mine.key == theirs.key and mine.value != theirs.value:
+            if (
+                theirs is not None
+                and mine.key == theirs.key
+                and mine.value != theirs.value
+                and _is_single_valued(mine, theirs)
+            ):
                 return Reconciliation(
                     SUPERSEDE,
                     str(neighbour.get("id") or ""),
@@ -345,6 +375,7 @@ def apply_decision(
     scope: Scope,
     plan: CommitPlan,
     actor: str = RECONCILE_ACTOR,
+    pii_locales: Sequence[str] = (),
 ) -> Dict[str, Any]:
     """Apply one reconciled decision, then audit it. Returns a small outcome."""
     store = MemoryStore(conn)
@@ -376,6 +407,7 @@ def apply_decision(
                 MemoryPatch(content=str(candidate.get("content") or "")),
                 actor=actor,
                 reason="update",
+                pii_locales=pii_locales,
             )
             outcome["status"] = "merged" if result.ok else "blocked"
 
@@ -436,11 +468,15 @@ def reconcile_candidate(
     plan: Optional[CommitPlan] = None,
     llm: Any = None,
     actor: str = RECONCILE_ACTOR,
+    pii_locales: Sequence[str] = (),
 ) -> Tuple[Reconciliation, Dict[str, Any]]:
     """The one entry point: decide, apply, audit."""
     decision = decide(candidate, neighbours, llm=llm)
     resolved = plan if plan is not None else commit_policy(candidate)
-    outcome = apply_decision(conn, candidate, decision, scope=scope, plan=resolved, actor=actor)
+    outcome = apply_decision(
+        conn, candidate, decision, scope=scope, plan=resolved, actor=actor,
+        pii_locales=pii_locales,
+    )
     return decision, outcome
 
 
@@ -500,6 +536,7 @@ def reconcile_pending(
     min_confidence = float(policy.get("min_confidence", DEFAULT_MIN_CONFIDENCE))
     kinds = tuple(policy.get("kinds") or DEFAULT_AUTO_COMMIT_KINDS)
     ttl = int(policy.get("ttl_days", 30))
+    pii_locales = tuple(str(v) for v in (policy.get("pii_locales") or ()))
     store = MemoryStore(conn)
     pending = [
         row
@@ -513,7 +550,8 @@ def reconcile_pending(
             row, min_confidence=min_confidence, kinds=kinds, pending_ttl_days=ttl
         )
         decision, outcome = reconcile_candidate(
-            conn, row, neighbours, scope=scope, plan=plan, llm=llm
+            conn, row, neighbours, scope=scope, plan=plan, llm=llm,
+            pii_locales=pii_locales,
         )
         report.append(
             {

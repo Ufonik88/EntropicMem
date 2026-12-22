@@ -256,6 +256,12 @@ class EntropicMemProvider(ToolHandlers):
         self._cache_timestamp: float = 0.0
         self._last_conversation_hash: str = ""
         self._extract_lock = threading.Lock()
+        # 3.0.6 (7.2/7.3): a real-session liveness lock (held initialize ->
+        # shutdown) and the encrypted-store fail-soft flag.
+        self._live_lock = None
+        self._live_lock_path: Optional[Path] = None
+        self._store_encrypted = False
+        self._encrypted_warned = False
 
         # P1 Slice 2: session digest state (A1/A5)
         self._session_turns: List[Dict[str, Any]] = []
@@ -280,12 +286,20 @@ class EntropicMemProvider(ToolHandlers):
         self._state.agent_context = str(value or "primary")
 
     @property
-    def _core_baseline(self) -> str:
+    def _core_baseline(self) -> Optional[str]:
+        if self._is_guest():
+            return self._state.core_baseline_guest
         return self._state.core_baseline
 
     @_core_baseline.setter
-    def _core_baseline(self, value: str) -> None:
-        self._state.core_baseline = value or ""
+    def _core_baseline(self, value: Optional[str]) -> None:
+        # Keep None as "no baseline yet"; an empty string would look like a
+        # recorded baseline and make the first prefetch emit a delta.
+        normalised = None if value is None else str(value)
+        if self._is_guest():
+            self._state.core_baseline_guest = normalised
+        else:
+            self._state.core_baseline = normalised
 
     @property
     def _gateway_user_id(self) -> Optional[str]:
@@ -460,6 +474,7 @@ class EntropicMemProvider(ToolHandlers):
         # typed key into it (the loader folded the legacy spelling), so the
         # gate reads one source of truth and the typed key is no longer inert.
         self._config["core_memory_writable"] = self._typed_config.core.writable_by_agent
+        self._sync_provided_config(loaded)
         from ..retrieval.fusion import RankWeights
         from ..retrieval.gate import GateConfig
 
@@ -470,6 +485,9 @@ class EntropicMemProvider(ToolHandlers):
             min_score=cfg.gate.min_score,
             min_coverage=cfg.gate.min_coverage,
             min_cosine=dict(cfg.gate.min_cosine),
+            # None: the cosine support condition is on whenever the provider
+            # supplies a query vector (i.e. embeddings are enabled).
+            cosine_enabled=None,
         )
         self._rank_weights = RankWeights(
             rrf=cfg.ranking.w_rrf,
@@ -496,6 +514,44 @@ class EntropicMemProvider(ToolHandlers):
                 len(loaded.errors),
                 "; ".join(f"{e.key}: {e.message}" for e in loaded.errors),
             )
+
+    #: Typed dotted keys the flat provider surface reads, mapped to their flat
+    #: twin names. Only *provided* keys are copied, so a typed default cannot
+    #: overwrite a legacy flat setting that was never expressed in the typed
+    #: keys.
+    _FLAT_TWINS = {
+        "scope.owner_user_ids": "owner_user_ids",
+        "scope.guest_hidden_domains": "guest_hidden_domains",
+        "scope.mode": "scope_mode",
+        "core.inject_mode": "core_inject_mode",
+        "prefetch.enabled": "prefetch_enabled",
+        "prefetch.dedup_turns": "prefetch_dedup_turns",
+        "prefetch.constraint_repeat_turns": "prefetch_constraint_repeat_turns",
+        "privacy.pii_locales": "locale_packs",
+        "sync.publish_scope": "publish_scope",
+    }
+
+    def _sync_provided_config(self, loaded: Any) -> None:
+        """Copy user-provided typed keys onto the flat config the provider reads."""
+        cfg = loaded.config
+        provided = set(getattr(loaded, "provided", ()) or ())
+        for key in provided:
+            if key in ("mirror.background_review", "mirror.builtin_memory"):
+                mirror = dict(self._config.get("mirror") or {})
+                mirror[key.split(".", 1)[1]] = bool(getattr(cfg.mirror, key.split(".", 1)[1]))
+                self._config["mirror"] = mirror
+                continue
+            flat = self._FLAT_TWINS.get(key)
+            if flat is None:
+                continue
+            node: Any = cfg
+            for part in key.split("."):
+                node = getattr(node, part)
+            if key == "scope.mode":
+                node = "" if node == "auto" else node
+            if isinstance(node, list):
+                node = list(node)
+            self._config[flat] = node
 
     def _dashboard_config_source(self) -> Dict[str, Any]:
         """``$HERMES_HOME/entropicmem/config.json`` (flat_json), or ``{}``."""
@@ -594,6 +650,18 @@ class EntropicMemProvider(ToolHandlers):
             self._hermes_home, path_config
         )
         self._memory_db.parent.mkdir(parents=True, exist_ok=True)
+        self._acquire_live_lock()
+        # 3.0.6 (7.3): while the store is encrypted at rest, the provider fails
+        # soft — one WARNING and no memory access — instead of creating a new
+        # empty plaintext database beside the marker.
+        if self._store_is_encrypted():
+            self._store_encrypted = True
+            if not self._encrypted_warned:
+                from em_internal.security import ENCRYPTED_STORE_ERROR
+
+                logger.warning("EntropicMem: %s", ENCRYPTED_STORE_ERROR)
+                self._encrypted_warned = True
+            return
         # EM-405: a restarted provider continues the session's turn sequence.
         self._restore_turn_index(session_id)
         # EM-412: the query-embedding wiring — one shared fail-soft seam for
@@ -691,7 +759,7 @@ class EntropicMemProvider(ToolHandlers):
         # either way, so ``metrics()`` works with the flag off; only the
         # enqueue is gated.
         service = self._prefetch_service_for_turn()
-        if service is not None and query:
+        if service is not None and query and self._config.get("prefetch_enabled", True):
             try:
                 service.queue_precompute(
                     query, session_id=session_id or self._session_id or "",
@@ -716,7 +784,13 @@ class EntropicMemProvider(ToolHandlers):
         falls back to it, so v2 behaviour is byte-identical by construction.
         """
         q = (query or self._last_query or "").strip()
+        if not self._config.get("prefetch_enabled", True):
+            self._state.note_recall(0)
+            return ""
         if not q or not self._scripts_dir or not self._memory_db:
+            self._state.note_recall(0)
+            return ""
+        if self._store_is_encrypted():
             self._state.note_recall(0)
             return ""
 
@@ -817,7 +891,26 @@ class EntropicMemProvider(ToolHandlers):
             chat_type=base.chat_type,
             author=base.author,
             is_owner=base.is_owner,
+            guest=base.guest,
+            hidden_domains=base.hidden_domains,
         )
+
+    def _turn_write_scope(self) -> Any:
+        """The effective store-level write ``Scope`` for this turn (or ``None``).
+
+        Same profile normalisation as :meth:`_turn_scope` (``_profile_id or
+        'default'``) applied to ``ScopeContext.write_scope()``, so the tool
+        write path lands in the profile every read looks in while keeping the
+        bot-author rule (a bot writes profile-wide).
+        """
+        from dataclasses import replace
+
+        scope = getattr(self._state, "scope", None)
+        write_scope = getattr(scope, "write_scope", None)
+        base = write_scope() if callable(write_scope) else None
+        if base is None:
+            return None
+        return replace(base, profile=self._profile_id or "default")
 
     def _scope_payload(self) -> Dict[str, Any]:
         """The turn's effective scope, serialized for a formation job.
@@ -838,6 +931,8 @@ class EntropicMemProvider(ToolHandlers):
             "chat_type": scope.chat_type,
             "author": scope.author,
             "is_owner": scope.is_owner,
+            "guest": scope.guest,
+            "hidden_domains": list(scope.hidden_domains),
         }
 
     def _commit_policy_payload(self) -> Dict[str, Any]:
@@ -852,6 +947,7 @@ class EntropicMemProvider(ToolHandlers):
             "min_confidence": float(formation.auto_commit_min_confidence),
             "kinds": list(formation.auto_commit_kinds),
             "ttl_days": int(formation.pending_ttl_days),
+            "pii_locales": list(self._typed_config.privacy.pii_locales),
         }
 
     def _injection_trust_payload(self) -> Dict[str, Any]:
@@ -947,6 +1043,8 @@ class EntropicMemProvider(ToolHandlers):
 
     def _core_memory_block(self) -> str:
         """Core Memory (Persona / User Profile) block, screened, within ``core.token_budget``. '' when disabled or missing."""
+        if self._store_is_encrypted():
+            return ""
         if not (
             self._config.get("core_memory_enabled", True)
             and self._vault_path
@@ -1005,10 +1103,11 @@ class EntropicMemProvider(ToolHandlers):
         import hashlib
 
         current = hashlib.sha256(core_block.encode("utf-8")).hexdigest()
-        if getattr(self, "_core_baseline", None) is None:
+        baseline = self._core_baseline
+        if baseline is None:
             self._core_baseline = current
             return ""
-        if current == self._core_baseline:
+        if current == baseline:
             return ""
         flat = " ".join(core_block.split())
         flat = flat.replace("## Core Memory — Persona", "Persona:").replace(
@@ -1167,6 +1266,9 @@ class EntropicMemProvider(ToolHandlers):
                 self._state.window_turns += 1
                 self._state.window_chars += len(user_text) + len(assistant_text)
             self._persist_window_ledger()
+            self._state.turn_map.append(
+                [start_seq + 1, int(self._current_turn() or 0)]
+            )
             # §4.1: append this turn's redacted user/assistant text to the
             # transcript, so a sealed window has something to extract. The seq
             # range matches the window ledger's message positions.
@@ -1222,6 +1324,8 @@ class EntropicMemProvider(ToolHandlers):
         a capture failure never fails the turn.
         """
         if not (self._memory_db and session_id and (user_text or assistant_text)):
+            return
+        if str(self._typed_config.formation.mode or "off") == "off":
             return
         try:
             if not self._v3_store():
@@ -1366,6 +1470,26 @@ class EntropicMemProvider(ToolHandlers):
             self._cache_query_key = self._cache_key(query)
             self._cache_timestamp = self._get_timestamp()
             self._last_conversation_hash = self._conversation_fingerprint()
+
+    def _invalidate_prefetch(self) -> None:
+        """Drop cached prefetch state after a successful write.
+
+        The v2 fact-block cache is cleared outright; the v3 ``PrefetchService``
+        is told about the write (``note_write`` bumps its write generation),
+        which changes its cache key without discarding candidate pools. A
+        forget followed by the same query must not serve the forgotten fact.
+        """
+        with self._prefetch_lock:
+            self._prefetch_cache = None
+            self._prefetch_cache_count = 0
+            self._cache_query_key = ""
+            self._cache_timestamp = 0.0
+        service = self._prefetch_service
+        if service is not None:
+            try:
+                service.note_write()
+            except Exception:
+                logger.debug("EntropicMem prefetch invalidation failed", exc_info=True)
 
     def _conversation_fingerprint(self) -> str:
         """Hash of the recent conversation (what the cache snapshot is compared against)."""
@@ -1601,9 +1725,12 @@ class EntropicMemProvider(ToolHandlers):
         if not self._writes_allowed():
             return
         metadata = metadata or {}
+        mirror_cfg = self._config.get("mirror") or {}
+        if not mirror_cfg.get("builtin_memory", True):
+            return
         if (
             str(metadata.get("write_origin") or "") == "background_review"
-            and not (self._config.get("mirror") or {}).get("background_review", False)
+            and not mirror_cfg.get("background_review", False)
         ):
             return
         if not self._memory_db or not self._scripts_dir:
@@ -1612,6 +1739,7 @@ class EntropicMemProvider(ToolHandlers):
             return
         if action in ("add", "replace") and not content:
             return
+        wrote = False
         try:
             self._host.ensure_scripts_on_path(self._scripts_dir)
 
@@ -1623,20 +1751,25 @@ class EntropicMemProvider(ToolHandlers):
                 if action == "remove":
                     if old_id:
                         engine.forget(old_id, confirm=True)
-                    return
-                if action == "replace" and old_id:
-                    # no stale mirrors: the old mirror goes, the new one lands
-                    engine.forget(old_id, confirm=True)
-                engine.remember(
-                    content=content,
-                    title=content[:60],
-                    domain=domain,
-                    tags=["mirrored", target],
-                    source="built_in_memory",
-                    importance=0.75 if target == "user" else 0.6,
-                )
+                        wrote = True
+                else:
+                    if action == "replace" and old_id:
+                        # no stale mirrors: the old mirror goes, the new one lands
+                        engine.forget(old_id, confirm=True)
+                        wrote = True
+                    engine.remember(
+                        content=content,
+                        title=content[:60],
+                        domain=domain,
+                        tags=["mirrored", target],
+                        source="built_in_memory",
+                        importance=0.75 if target == "user" else 0.6,
+                    )
+                    wrote = True
         except Exception as e:
             logger.debug("EntropicMem on_memory_write mirror failed: %s", e)
+        if wrote:
+            self._invalidate_prefetch()
 
     def _locate_mirror(self, engine, metadata: Dict[str, Any]) -> Optional[str]:
         """EM-110: find the mirror row for a replace/remove.
@@ -1682,6 +1815,18 @@ class EntropicMemProvider(ToolHandlers):
             self._handle_rewind(previous_session_id or new_session_id)
         else:
             self._restore_turn_index(new_session_id)
+            # A new session starts with fresh dedup and cache state, whether
+            # the host calls this with reset=True (new session) or reset=False
+            # (resume/compression switch). ``rewound`` is /undo in the same
+            # session and keeps its history.
+            with self._prefetch_lock:
+                self._recently_injected.clear()
+            service = self._prefetch_service
+            if service is not None:
+                try:
+                    service.reset()
+                except Exception:
+                    pass
         if reset:
             with self._prefetch_lock:
                 self._prefetch_cache = None
@@ -2106,6 +2251,44 @@ class EntropicMemProvider(ToolHandlers):
             except Exception:
                 pass
             self._prefetch_store = None
+        self._release_live_lock()
+
+    def _acquire_live_lock(self) -> None:
+        """Hold a real-session liveness lock for this process (best effort)."""
+        if self._live_lock is not None or not self._memory_db:
+            return
+        try:
+            from ..store.liveness import acquire_live_lock
+
+            self._live_lock, self._live_lock_path = acquire_live_lock(self._memory_db)
+        except Exception as exc:  # noqa: BLE001 - liveness must not break startup
+            logger.debug("EntropicMem live lock setup failed: %s", exc)
+
+    def _release_live_lock(self) -> None:
+        lock, path = self._live_lock, self._live_lock_path
+        self._live_lock = None
+        self._live_lock_path = None
+        if lock is None and path is None:
+            return
+        try:
+            from ..store.liveness import release_live_lock
+
+            release_live_lock(lock, path)
+        except Exception:  # noqa: BLE001
+            pass
+
+    def _store_is_encrypted(self) -> bool:
+        """True while the encryption marker exists beside the store."""
+        if self._store_encrypted:
+            return True
+        if not self._memory_db:
+            return False
+        try:
+            from ..facade.select import store_encrypted
+
+            return store_encrypted(self._memory_db)
+        except Exception:
+            return False
 
     def _v3_store(self) -> bool:
         """True when this provider's store is a v3 (schema >= 3) store.
@@ -2114,20 +2297,24 @@ class EntropicMemProvider(ToolHandlers):
         """
         if self._prefetch_service_kind is not None:
             return self._prefetch_service_kind
+        if not self._memory_db or not Path(self._memory_db).is_file():
+            # A missing file is "not resolved yet" — never cache False, and
+            # never let a plain sqlite3.connect() create a 0-byte file that
+            # would then be served as a v2 store.
+            return False
         result = False
-        if self._memory_db:
-            try:
-                import sqlite3
+        try:
+            from ..store.db import open_db
 
-                conn = sqlite3.connect(str(self._memory_db))
-                try:
-                    row = conn.execute("PRAGMA user_version").fetchone()
-                    version = int(row[0]) if row else 0
-                finally:
-                    conn.close()
-                result = version >= 3
-            except Exception:
-                result = False
+            conn = open_db(self._memory_db, readonly=True)
+            try:
+                row = conn.execute("PRAGMA user_version").fetchone()
+                version = int(row[0]) if row else 0
+            finally:
+                conn.close()
+            result = version >= 3
+        except Exception:
+            result = False
         self._prefetch_service_kind = result
         return result
 
@@ -2248,6 +2435,7 @@ class EntropicMemProvider(ToolHandlers):
         self._state.window_chars = 0
         self._state.window_session = session_id
         self._state.last_turn_ts = 0.0
+        self._state.turn_map = []
         if not (session_id and self._memory_db):
             return
         if not Path(self._memory_db).is_file():
@@ -2359,6 +2547,10 @@ class EntropicMemProvider(ToolHandlers):
             self._state.window_sealed = end
             self._state.window_turns = 0
             self._state.window_chars = 0
+            turn_map = [list(pair) for pair in self._state.turn_map]
+            self._state.turn_map = [
+                pair for pair in self._state.turn_map if pair[0] > end
+            ]
         self._persist_window_ledger()
         if below_floor:
             return None
@@ -2374,6 +2566,7 @@ class EntropicMemProvider(ToolHandlers):
                     "scope": self._scope_payload(),
                     "commit": self._commit_policy_payload(),
                     "trust": self._injection_trust_payload(),
+                    "turn_map": turn_map,
                 },
                 dedupe_key=key,
             )
@@ -2443,7 +2636,7 @@ class EntropicMemProvider(ToolHandlers):
                 ingest=bool(self._typed_config.vault.ingest_human_edits),
             )
         except Exception as e:
-            logger.debug("EntropicMem vault projection enqueue failed: %s", e)
+            logger.warning("EntropicMem vault projection enqueue failed: %s", e)
 
     @staticmethod
     def _delegation_text(text: str, cap: int) -> str:
@@ -2485,6 +2678,13 @@ class EntropicMemProvider(ToolHandlers):
             spawn_thread=self._spawn,
             token_budget=int(self._typed_config.prefetch.token_budget),
             max_latency_ms=float(self._typed_config.prefetch.max_latency_ms),
+            dedup_turns=int(self._config.get(
+                "prefetch_dedup_turns", self._typed_config.prefetch.dedup_turns
+            )),
+            constraint_repeat_turns=int(self._config.get(
+                "prefetch_constraint_repeat_turns",
+                self._typed_config.prefetch.constraint_repeat_turns,
+            )),
             gate_config=self._gate_config,
             rank_weights=self._rank_weights,
             is_trivial=None,
@@ -2557,6 +2757,36 @@ class EntropicMemProvider(ToolHandlers):
         except Exception as exc:  # noqa: BLE001
             logger.debug("EntropicMem: embed_backfill queue skipped: %s", exc)
 
+    def _enqueue_maintenance_job(self) -> None:
+        """Queue today's ``maintenance`` job (one key per UTC date)."""
+        if not (self._memory_db and self._v3_store()):
+            return
+        try:
+            from em.clock import utc_now
+            from em.store.db import Store
+            from em.store.jobs import JobQueue
+
+            now = utc_now()
+            payload = {
+                "day": now.strftime("%Y-%m-%d"),
+                "transcript_retention_days": int(
+                    self._typed_config.privacy.transcript_retention_days
+                ),
+                "pending_ttl_days": int(self._typed_config.formation.pending_ttl_days),
+            }
+            store = Store(str(self._memory_db))
+            try:
+                with store.transaction() as conn:
+                    JobQueue(conn).enqueue(
+                        "maintenance",
+                        payload,
+                        dedupe_key=f"maintenance:{payload['day']}",
+                    )
+            finally:
+                store.close()
+        except Exception as e:
+            logger.debug("EntropicMem maintenance enqueue failed: %s", e)
+
     def _start_job_workers(self) -> None:
         """EM-410: start this provider's background job worker, once.
 
@@ -2593,7 +2823,9 @@ class EntropicMemProvider(ToolHandlers):
             from em.store.db import Store
 
             store = Store(str(self._memory_db))
-            registry = build_registry(str(self._memory_db))
+            registry = build_registry(
+                str(self._memory_db), embeddings=self._typed_config.embeddings
+            )
             if not registry.types():
                 store.close()
                 return
@@ -2608,9 +2840,19 @@ class EntropicMemProvider(ToolHandlers):
                 self._jobs_timer.daemon = True
                 self._jobs_timer.start()
 
+            self._enqueue_maintenance_job()
+            last_maintenance = [time.monotonic()]
+
+            def _tick() -> None:
+                now = time.monotonic()
+                if now - last_maintenance[0] < 3 * 3600:
+                    return
+                last_maintenance[0] = now
+                self._enqueue_maintenance_job()
+
             def _run() -> None:
                 try:
-                    worker.run(stop, gate=self._prefetch_in_flight)
+                    worker.run(stop, gate=self._prefetch_in_flight, on_tick=_tick)
                 except Exception as e:
                     # A dead worker is a log line, not a process crash.
                     logger.debug("EntropicMem job worker stopped: %s", e)
@@ -2645,6 +2887,10 @@ class EntropicMemProvider(ToolHandlers):
         """
         if not self._scripts_dir:
             raise RuntimeError("EntropicMem not initialized")
+        if self._store_is_encrypted():
+            from em_internal.security import ENCRYPTED_STORE_ERROR
+
+            raise RuntimeError(ENCRYPTED_STORE_ERROR)
         self._host.ensure_scripts_on_path(self._scripts_dir)
         from em.facade.select import open_engine
 
@@ -2671,6 +2917,7 @@ class EntropicMemProvider(ToolHandlers):
             # EM-703: the injection trust pair every v3 write consults; a v2
             # store ignores it.
             injection_policy=self._injection_policy,
+            publish_scope=self._config.get("publish_scope"),
         )
 
     def _memory_engine(self):

@@ -261,6 +261,8 @@ def retrieve(
         model_name = embedding_model
         if gate_config is None:
             settings = replace(gate.DEFAULT_GATE, cosine_enabled=True)
+        elif settings.cosine_enabled is None:
+            settings = replace(settings, cosine_enabled=True)
     gated = gate.apply_gate(
         ranked,
         rows=rows,

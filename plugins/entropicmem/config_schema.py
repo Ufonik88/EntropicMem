@@ -122,15 +122,6 @@ CONFIG_SCHEMA = ProviderConfigSchema(
             group="Prefetch",
         ),
         ProviderField(
-            key="prefetch.query_rewrite",
-            label="Query rewrite",
-            kind=KIND_SELECT,
-            default="none",
-            description="Rewrite queries in the background precompute only.",
-            options=_options("none", "hermes"),
-            group="Prefetch",
-        ),
-        ProviderField(
             key="gate.min_score",
             label="Gate: min score",
             kind=KIND_NUMBER,
@@ -209,15 +200,6 @@ CONFIG_SCHEMA = ProviderConfigSchema(
             default="off",
             description="When formation runs.",
             options=_options("off", "session", "realtime"),
-            group="Formation",
-        ),
-        ProviderField(
-            key="formation.llm",
-            label="Formation LLM",
-            kind=KIND_SELECT,
-            default="auto",
-            description="Which LLM serves formation.",
-            options=_options("auto", "hermes", "openai_compat", "none"),
             group="Formation",
         ),
         ProviderField(

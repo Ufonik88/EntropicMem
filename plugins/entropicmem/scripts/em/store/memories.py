@@ -62,6 +62,7 @@ _MANAGED = frozenset(
 _PATCHABLE = (
     "content",
     "summary",
+    "tags",
     "kind",
     "domain",
     "sensitivity",
@@ -146,8 +147,9 @@ class MemoryStore:
     (the same rule ``em.store.audit`` follows).
     """
 
-    def __init__(self, conn: sqlite3.Connection) -> None:
+    def __init__(self, conn: sqlite3.Connection, *, publish_scope: str = "shared") -> None:
         self._conn = conn
+        self.publish_scope = str(publish_scope or "shared").lower()
 
     # --- internals -------------------------------------------------------
 
@@ -205,11 +207,17 @@ class MemoryStore:
         ``redact_pii`` has always taken them, so a store configured for e.g. the
         ``za`` pack silently lost that detection on v3.
         """
-        from pii import redact_pii
+        from pii import check_pii, redact_pii
 
-        if sensitivity in ("public", "internal"):
-            return content
         try:
+            if sensitivity in ("public", "internal"):
+                # v2's narrow write-time rule: only api_key/password matches
+                # are destroyed; ordinary PII stays warn-only. Applying it here
+                # keeps a secret out of the stored text (and the vault note
+                # built from it) even on a public/internal row.
+                return check_pii(
+                    content, mode="redact", locales=tuple(locales or ())
+                )["text"]
             return redact_pii(content, locales=tuple(locales or ()))
         except Exception:  # pragma: no cover - never fail a write on redaction
             return content
@@ -374,6 +382,8 @@ class MemoryStore:
         Resolving the stamp from the scope removes that accident, so the tier check
         is explicit now instead of implied.
         """
+        if self.publish_scope == "none":
+            return
         if sensitivity in OWNER_ONLY_TIERS:
             return
         if payload.get("visibility") not in ("profile", "shared"):
@@ -482,9 +492,21 @@ class MemoryStore:
 
         dup = self._find_duplicate(content_hash, scope)
         if dup is not None:
+            if dup["status"] == "pending" and draft.status == "active":
+                promoted = self.set_status(
+                    dup["id"], "active", actor=actor, reason="promote"
+                )
+                if promoted.ok:
+                    return WriteResult(
+                        ok=True, id=dup["id"], status="active",
+                        decision="noop_duplicate", reason_code="exact_duplicate",
+                        audit_seq=promoted.audit_seq,
+                    )
             now = to_iso(utc_now())
+            # Do not bump version: the queued embed job is keyed on the row's
+            # version, and a no-op duplicate would make that job stale.
             self._conn.execute(
-                "UPDATE memories SET updated_at=?, confidence=MAX(confidence, ?), version=version+1"
+                "UPDATE memories SET updated_at=?, confidence=MAX(confidence, ?)"
                 " WHERE id=?",
                 (now, draft.confidence, dup["id"]),
             )
@@ -600,6 +622,7 @@ class MemoryStore:
         actor: str,
         reason: str,
         injection_policy: Any = None,
+        pii_locales: Sequence[str] = (),
     ) -> WriteResult:
         """In-place edit: bump ``version``, snapshot the old content, audit.
 
@@ -613,7 +636,7 @@ class MemoryStore:
         ``drop`` edit would otherwise overwrite live content without
         replacing it.
         """
-        fields = patch.as_dict()
+        fields = dict(patch.as_dict())
         if not fields:
             return WriteResult(ok=False, decision="blocked", reason_code="empty_patch")
 
@@ -626,9 +649,37 @@ class MemoryStore:
                 ok=False, id=memory_id, status=row["status"], decision="blocked", reason_code="not_editable"
             )
 
+        effective_sensitivity = fields.get("sensitivity", row["sensitivity"])
+        action, _policy_reason = self._policy(
+            (fields["content"].strip() if "content" in fields else row["content"]),
+            fields.get("domain", row["domain"]),
+            effective_sensitivity,
+            "agent",
+        )
+        if action == "block":
+            seq = audit_append(
+                self._conn, "update", actor, memory_id, {"reason": "policy_block"}, ok=False,
+            )
+            return WriteResult(
+                ok=False, id=memory_id, status=row["status"], decision="blocked",
+                reason_code="policy_block", audit_seq=seq,
+            )
+
+        content_changed = "content" in fields
+        rising_into_owner_only = (
+            effective_sensitivity in OWNER_ONLY_TIERS
+            and row["sensitivity"] not in OWNER_ONLY_TIERS
+        )
+        if content_changed or rising_into_owner_only:
+            candidate = fields["content"].strip() if content_changed else row["content"]
+            redacted = self._redact(candidate, effective_sensitivity, pii_locales)
+            if content_changed or redacted != row["content"]:
+                fields["content"] = redacted
+                content_changed = True
+
         new_hash: str | None = None
         merged_flags: list[str] | None = None
-        if "content" in fields:
+        if content_changed:
             # A content change invalidates the dedup hash, so redaction and
             # re-hashing happen BEFORE anything is written. Two reasons:
             #   1. The new hash can collide with another live row in the same
@@ -637,7 +688,7 @@ class MemoryStore:
             #      as `duplicate_content` instead, and nothing is written.
             #   2. The version snapshot must capture the *pre-edit* content, so
             #      it cannot be taken until the edit is known to be valid.
-            new_content = self._redact(fields["content"].strip(), row["sensitivity"])
+            new_content = fields["content"]
             flags, injection_action, injection_reason = self._screen(
                 new_content, source=row["source"], injection_policy=injection_policy
             )
@@ -678,7 +729,7 @@ class MemoryStore:
                     value = _tags_json(value or ())
                 sets.append(f"{column}=?")
                 values.append(value)
-        if "content" in fields:
+        if content_changed:
             sets.append("content_hash=?")
             values.append(new_hash)
             sets.append("token_estimate=?")
@@ -693,7 +744,7 @@ class MemoryStore:
         self._conn.execute(f"UPDATE memories SET {', '.join(sets)} WHERE id=?", values)
 
         new_version = self._conn.execute("SELECT version FROM memories WHERE id=?", (memory_id,)).fetchone()[0]
-        if "content" in fields:
+        if content_changed:
             self._enqueue_embed(memory_id, fields["content"])
             self._enqueue_link(memory_id)
 
@@ -725,12 +776,26 @@ class MemoryStore:
         is the decision, and the caller re-signals it), while a ``flag`` action
         writes the replacement through with its ``injection:`` marks.
         """
-        old = self._conn.execute("SELECT * FROM memories WHERE id=?", (old_id,)).fetchone()
+        old = self.get(old_id, scope=scope)
         if old is None:
             return WriteResult(ok=False, decision="blocked", reason_code="not_found")
+        old_id = old["id"]
         if old["status"] not in ("active", "pending"):
             return WriteResult(
                 ok=False, id=old_id, status=old["status"], decision="blocked", reason_code="not_supersedable"
+            )
+
+        action, _policy_reason = self._policy(
+            (draft.content or "").strip(), draft.domain, draft.sensitivity, draft.source
+        )
+        if action == "block":
+            seq = audit_append(
+                self._conn, "supersede", actor, old_id, {"reason": "policy_block"},
+                ok=False, session_id=draft.source_session,
+            )
+            return WriteResult(
+                ok=False, id=old_id, status=old["status"], decision="blocked",
+                reason_code="policy_block", audit_seq=seq,
             )
 
         _, injection_action, injection_reason = self._screen(
@@ -748,7 +813,9 @@ class MemoryStore:
             draft, scope=scope, actor=actor, content=(draft.content or "").strip(),
             reason_code=reason, injection_policy=injection_policy,
         )
-        if not result.ok or result.decision == "noop_duplicate":
+        if not result.ok:
+            return result
+        if result.decision == "noop_duplicate" and result.id == old_id:
             return result
 
         now = to_iso(utc_now())
@@ -787,6 +854,14 @@ class MemoryStore:
         else:
             check_transition(current, status, reason)
 
+        if status == "active":
+            clash = self._find_duplicate(row["content_hash"], _scope_of(row))
+            if clash is not None and clash["id"] != memory_id:
+                return WriteResult(
+                    ok=False, id=memory_id, status=current, decision="blocked",
+                    reason_code="duplicate_content",
+                )
+
         now = to_iso(utc_now())
         sets = ["status=?", "updated_at=?"]
         values: list[Any] = [status, now]
@@ -814,9 +889,11 @@ class MemoryStore:
             memory_id, row["content"], status, reason, actor, version=row["version"] + 1
         )
         if status == "active":
-            # Becoming live is what makes a memory linkable: a row quarantined
-            # at write time had no link job, so promotion queues one now. The
-            # dedupe key makes this harmless if a job for this version exists.
+            # Becoming live is what makes a memory linkable and embeddable: a
+            # row quarantined at write time had neither job, so promotion
+            # queues both now. The dedupe keys make this harmless if jobs for
+            # this version already exist.
+            self._enqueue_embed(memory_id, row["content"])
             self._enqueue_link(memory_id)
         seq = audit_append(self._conn, "set_status", actor, memory_id, {"from": current, "to": status, "reason": reason})
         return WriteResult(ok=True, id=memory_id, status=status, decision="updated", reason_code=reason, audit_seq=seq)
@@ -895,19 +972,45 @@ class MemoryStore:
         A prefix must be unambiguous: two matches returns ``None`` rather than
         an arbitrary one, so a short id can never silently fetch the wrong row.
         """
-        row = self._conn.execute("SELECT * FROM memories WHERE id=?", (id_or_prefix_or_legacy,)).fetchone()
+        lookup = (id_or_prefix_or_legacy or "").strip()
+        if lookup.startswith("m·"):
+            lookup = lookup[2:].strip()
+        row = self._conn.execute("SELECT * FROM memories WHERE id=?", (lookup,)).fetchone()
         if row is None:
             row = self._conn.execute(
-                "SELECT * FROM memories WHERE legacy_id=?", (id_or_prefix_or_legacy,)
+                "SELECT * FROM memories WHERE legacy_id=?", (lookup,)
             ).fetchone()
         if row is None:
-            rows = self._conn.execute(
-                "SELECT * FROM memories WHERE id LIKE ? ESCAPE '\\' LIMIT 2",
-                (id_or_prefix_or_legacy.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%",),
-            ).fetchall()
-            if len(rows) != 1:
-                return None
-            row = rows[0]
+            # Short ids shown to the model are the last 8 ULID characters
+            # (``[m·7Q4F2K9A]``). A unique suffix match resolves them; an
+            # ambiguous suffix is refused, exactly like an ambiguous prefix.
+            if (
+                len(lookup) == 8
+                and all(ch.isdigit() or ("A" <= ch.upper() <= "Z" and ch.upper() not in "ILOU") for ch in lookup)
+            ):
+                suffix = (
+                    "%"
+                    + lookup.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+                )
+                rows = self._conn.execute(
+                    "SELECT * FROM memories WHERE id LIKE ? ESCAPE '\\' LIMIT 2",
+                    (suffix,),
+                ).fetchall()
+                if len(rows) == 1:
+                    row = rows[0]
+                elif len(rows) > 1:
+                    return None
+            if row is None:
+                rows = self._conn.execute(
+                    "SELECT * FROM memories WHERE id LIKE ? ESCAPE '\\' LIMIT 2",
+                    (
+                        lookup.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+                        + "%",
+                    ),
+                ).fetchall()
+                if len(rows) != 1:
+                    return None
+                row = rows[0]
         if scope is not None and not _in_scope(row, scope):
             return None
         return dict(row)
@@ -946,6 +1049,41 @@ class MemoryStore:
             f"SELECT * FROM memories WHERE {' AND '.join(clauses)} ORDER BY {order} LIMIT ?", values
         ).fetchall()
         return [dict(r) for r in rows]
+
+    def expire_pending(
+        self,
+        *,
+        ttl_days: int = 30,
+        actor: str = "maintenance",
+        now: str | None = None,
+    ) -> int:
+        """Delete pending rows past ``pending_expires_at`` or the TTL window.
+
+        Returns the number of rows moved to ``deleted`` (reason
+        ``ttl_expired``). Both conditions are checked so a row with an explicit
+        expiry and a row written before expiry was stamped are handled alike.
+        """
+        from datetime import timedelta
+
+        from ..clock import parse_iso, to_iso, utc_now
+
+        base = parse_iso(now) if now else utc_now()
+        now_iso = to_iso(base)
+        cutoff = to_iso(base - timedelta(days=max(0, int(ttl_days))))
+        rows = self._conn.execute(
+            "SELECT id, pending_expires_at, created_at FROM memories WHERE status='pending'"
+        ).fetchall()
+        moved = 0
+        for row in rows:
+            expires = row["pending_expires_at"] or ""
+            created = row["created_at"] or ""
+            if (expires and expires <= now_iso) or (created and created <= cutoff):
+                result = self.set_status(
+                    row["id"], "deleted", actor=actor, reason="ttl_expired"
+                )
+                if result.ok:
+                    moved += 1
+        return moved
 
     def history(self, memory_id: str) -> list[dict[str, Any]]:
         """Version history of a memory and everything it replaced, oldest first.
@@ -1117,6 +1255,13 @@ def _in_scope(row: Mapping[str, Any], scope: Scope) -> bool:
     """
     if row["scope_profile"] != scope.profile:
         return False
+    if scope.hidden_domains:
+        try:
+            domain = row["domain"]
+        except (KeyError, IndexError, TypeError):
+            domain = ""
+        if domain in scope.hidden_domains:
+            return False
     if row_is_owner_only(row) and not may_read_owner_only(scope):
         return False
     try:

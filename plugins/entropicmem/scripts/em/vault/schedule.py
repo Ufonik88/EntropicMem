@@ -119,6 +119,8 @@ def _scope_payload(scope: Scope) -> dict:
         "chat_type": scope.chat_type,
         "author": scope.author,
         "is_owner": scope.is_owner,
+        "guest": scope.guest,
+        "hidden_domains": list(scope.hidden_domains),
     }
 
 
@@ -131,6 +133,8 @@ def _scope_from(payload: Optional[dict]) -> Scope:
         chat_type=data.get("chat_type", ""),
         author=data.get("author", ""),
         is_owner=bool(data.get("is_owner")),
+        guest=bool(data.get("guest", False)),
+        hidden_domains=tuple(str(d) for d in (data.get("hidden_domains") or ()) if str(d)),
     )
 
 
@@ -182,7 +186,7 @@ def enqueue_projection(
             "SELECT id, status, created_at FROM jobs WHERE dedupe_key=?", (key,)
         ).fetchone()
 
-        if row is None or row["status"] in ("queued", "failed"):
+        if row is None or row["status"] != "running":
             run_at = now + timedelta(seconds=debounce)
             if row is not None and row["status"] == "queued" and row["created_at"]:
                 # Clamp the slide: never later than max_wait after this row was
@@ -201,6 +205,7 @@ def enqueue_projection(
                 payload,
                 dedupe_key=key,
                 run_after=run_at,
+                requeue_finished=True,
             )
 
         # The row is in flight (or already finished): its store snapshot
@@ -245,12 +250,13 @@ def enqueue_reindex(conn, *, root: "str | Path", index_db: "str | Path | None") 
             "SELECT id, status FROM jobs WHERE dedupe_key=?", (key,)
         ).fetchone()
 
-        if row is None or row["status"] in ("queued", "failed"):
+        if row is None or row["status"] != "running":
             return queue.enqueue(
                 REINDEX_JOB_TYPE,
                 payload,
                 dedupe_key=key,
                 run_after=utc_now(),
+                requeue_finished=True,
             )
 
         # The row is in flight (running) or already finished (done): its store

@@ -19,6 +19,7 @@ are the numbers the pipeline actually runs.
 
 from __future__ import annotations
 
+import json
 import math
 import re
 from dataclasses import dataclass, field
@@ -275,11 +276,11 @@ RULES: Mapping[str, Rule] = {
     "prefetch.max_latency_ms": Rule("integer", "Prefetch latency cap (ms)", "Internal cap; the host hard limit is 8000 ms.", minimum=200, maximum=6000),
     "prefetch.dedup_turns": Rule("integer", "Dedup window (turns)", "How many recent turns a block entry stays deduplicated.", minimum=0, maximum=100),
     "prefetch.constraint_repeat_turns": Rule("integer", "Constraint repeat window", "Turns a constraint may repeat inside.", minimum=0, maximum=100),
-    "prefetch.include_episodes": Rule("bool", "Include episodes", "Let episode summaries into the block."),
-    "prefetch.include_notes": Rule("bool", "Include notes", "Let note-kind memories into the block."),
-    "prefetch.include_shared": Rule("bool", "Include shared", "Let shared-store memories into the block."),
+    "prefetch.include_episodes": Rule("bool", "Include episodes", "Not implemented (reserved): episode summaries are controlled by the retrieval sources."),
+    "prefetch.include_notes": Rule("bool", "Include notes", "Not implemented (reserved): note-kind memories are controlled by the retrieval sources."),
+    "prefetch.include_shared": Rule("bool", "Include shared", "Not implemented (reserved): shared-store recall is not wired."),
     "prefetch.query_rewrite": Rule(
-        "select", "Query rewrite", "Rewrite queries in the background precompute only.",
+        "select", "Query rewrite", "Not implemented (reserved): query rewriting is deferred.",
         choices=("none", "hermes"),
     ),
     "gate.min_score": Rule("number", "Gate: min score", "Minimum fused score for a fact to pass §3.6's gate.", minimum=0.0, maximum=1.0),
@@ -293,13 +294,13 @@ RULES: Mapping[str, Rule] = {
     "ranking.standard_half_life_days": Rule("number", "Standard half-life (days)", "Decay half-life for standard memories.", minimum=1.0, maximum=3650.0),
     "ranking.standard_floor": Rule("number", "Standard decay floor", "The max(0.5, …) floor for a standard memory.", minimum=0.0, maximum=1.0),
     "ranking.volatile_half_life_days": Rule("number", "Volatile half-life (days)", "Decay half-life for volatile memories.", minimum=1.0, maximum=3650.0),
-    "ranking.mmr_lambda": Rule("number", "MMR lambda", "Diversity/weight trade-off for the MMR rerank.", minimum=0.0, maximum=1.0),
+    "ranking.mmr_lambda": Rule("number", "MMR lambda", "Not implemented (reserved): the MMR ranker uses its built-in default.", minimum=0.0, maximum=1.0),
     "core.inject_mode": Rule(
         "select", "Core inject mode", "How the core block is delivered.",
         choices=("system_prompt", "prefetch"),
     ),
     "core.token_budget": Rule("integer", "Core budget (tokens)", "Token budget for the core block.", minimum=50, maximum=4000),
-    "core.max_tokens_per_block": Rule("integer", "Core block cap (tokens)", "Maximum size of one core block.", minimum=50, maximum=2000),
+    "core.max_tokens_per_block": Rule("integer", "Core block cap (tokens)", "Not implemented (reserved): the core block uses core.token_budget.", minimum=50, maximum=2000),
     "core.writable_by_agent": Rule("bool", "Core writable by agent", "Let the agent write core memory."),
     "embeddings.enabled": Rule("bool", "Embeddings enabled", "Opt in to the embedding backend."),
     "embeddings.backend": Rule(
@@ -311,19 +312,19 @@ RULES: Mapping[str, Rule] = {
         "select", "Formation mode", "When formation runs.",
         choices=("off", "session", "realtime"),
     ),
-    "formation.realtime_every_turns": Rule("integer", "Realtime cadence (turns)", "Run realtime formation every N turns.", minimum=1, maximum=100),
+    "formation.realtime_every_turns": Rule("integer", "Realtime cadence (turns)", "Not implemented (reserved): realtime formation cadence is not wired.", minimum=1, maximum=100),
     "formation.idle_after_sec": Rule("integer", "Idle seal gap (seconds)", "Seal the previous window after this much idle time.", minimum=1, maximum=86400),
     "formation.min_window_turns": Rule("integer", "Window floor (turns)", "Idle-sealed windows under both this turn count and the character floor are dropped.", minimum=1, maximum=100),
     "formation.min_window_chars": Rule("integer", "Window floor (characters)", "Idle-sealed windows under both this character count and the turn floor are dropped.", minimum=1, maximum=100000),
     "formation.llm": Rule(
-        "select", "Formation LLM", "Which LLM serves formation.",
+        "select", "Formation LLM", "Not implemented (reserved): LLM-assisted formation is not wired.",
         choices=("auto", "hermes", "openai_compat", "none"),
     ),
     "formation.auto_commit_min_confidence": Rule("number", "Auto-commit confidence", "Confidence a candidate needs to auto-commit.", minimum=0.0, maximum=1.0),
     "formation.auto_commit_kinds": Rule("string_list", "Auto-commit kinds", "Candidate kinds that may auto-commit."),
-    "formation.insights": Rule("bool", "Insights", "Enable insight formation."),
-    "formation.insights_auto_commit": Rule("bool", "Insights auto-commit", "Let insights auto-commit."),
-    "formation.max_llm_calls_per_hour": Rule("integer", "LLM calls per hour", "Budget for formation LLM calls.", minimum=0, maximum=10000),
+    "formation.insights": Rule("bool", "Insights", "Not implemented (reserved): insight formation is not wired."),
+    "formation.insights_auto_commit": Rule("bool", "Insights auto-commit", "Not implemented (reserved): insight formation is not wired."),
+    "formation.max_llm_calls_per_hour": Rule("integer", "LLM calls per hour", "Not implemented (reserved): LLM-assisted formation is not wired.", minimum=0, maximum=10000),
     "formation.pending_ttl_days": Rule("integer", "Pending TTL (days)", "How long a pending candidate survives.", minimum=1, maximum=3650),
     "mirror.builtin_memory": Rule("bool", "Mirror builtin memory", "Mirror writes into Hermes' builtin memory."),
     "mirror.background_review": Rule("bool", "Background review", "Also mirror built-in memory writes whose origin is background_review (default off)."),
@@ -345,14 +346,14 @@ RULES: Mapping[str, Rule] = {
     ),
     "privacy.pii_locales": Rule("string_list", "PII locales", "Opt-in PII locale packs (EM-115)."),
     "privacy.transcript_retention_days": Rule("integer", "Transcript retention (days)", "How long transcript chunks are kept.", minimum=1, maximum=3650),
-    "privacy.log_content": Rule("bool", "Log content", "Allow content in logs (off: redacted)."),
+    "privacy.log_content": Rule("bool", "Log content", "Not implemented (reserved): content is never logged."),
     "sync.publish_scope": Rule(
         "select", "Publish scope", "What this instance publishes to the shared store.",
         choices=("none", "shared", "all"),
     ),
-    "sync.recall_shared": Rule("bool", "Recall shared", "Let shared-store memories into recall."),
-    "entities.seed_builtin": Rule("bool", "Seed builtin entities", "Seed the builtin entity set on first use."),
-    "timezone": Rule("text", "Timezone", "Timezone for world-time stamps (UTC unless set)."),
+    "sync.recall_shared": Rule("bool", "Recall shared", "Not implemented (reserved): shared-store recall is not wired."),
+    "entities.seed_builtin": Rule("bool", "Seed builtin entities", "Not implemented (reserved): builtin entity seeding is not wired."),
+    "timezone": Rule("text", "Timezone", "Not implemented (reserved): timestamps are UTC."),
 }
 
 
@@ -405,10 +406,17 @@ class ConfigError:
 
 @dataclass(frozen=True)
 class ConfigLoad:
-    """The loaded :class:`Config` plus every value that was rejected on the way."""
+    """The loaded :class:`Config` plus every value that was rejected on the way.
+
+    ``provided`` records the dotted keys that were actually supplied and
+    accepted by a source (or the overrides), so the provider can sync only
+    user-set typed keys onto the flat config without defaults clobbering legacy
+    behaviour.
+    """
 
     config: Config
     errors: Tuple[ConfigError, ...]
+    provided: frozenset[str] = frozenset()
 
 
 def _flatten(source: Mapping[str, Any], prefix: str = "") -> Dict[str, Any]:
@@ -509,6 +517,14 @@ def _validate(rule: Rule, value: Any) -> Tuple[Any, Optional[str]]:
         return number, None
 
     if kind == "string_list":
+        if isinstance(value, str):
+            # The dashboard sends JSON strings for json-kind fields.
+            try:
+                parsed = json.loads(value)
+            except (TypeError, ValueError):
+                return None, "expected a list of non-empty strings"
+            if isinstance(parsed, list):
+                value = parsed
         if isinstance(value, (list, tuple)) and all(
             isinstance(item, str) and item.strip() for item in value
         ):
@@ -516,6 +532,13 @@ def _validate(rule: Rule, value: Any) -> Tuple[Any, Optional[str]]:
         return None, "expected a list of non-empty strings"
 
     if kind == "float_map":
+        if isinstance(value, str):
+            try:
+                parsed = json.loads(value)
+            except (TypeError, ValueError):
+                parsed = None
+            if isinstance(parsed, Mapping):
+                value = parsed
         if not isinstance(value, Mapping) or not value:
             return None, "expected a mapping of model name to cosine floor"
         coerced: Dict[str, float] = {}
@@ -558,6 +581,7 @@ def load_config(
     """
     config = Config()
     errors: List[ConfigError] = []
+    provided: set[str] = set()
     chain: List[Optional[Mapping[str, Any]]] = list(sources) + [overrides]
     for source in chain:
         if not source:
@@ -586,8 +610,11 @@ def load_config(
                         )
                     )
                     continue
+            before = len(errors)
             _apply(config, key, value, errors)
-    return ConfigLoad(config=config, errors=tuple(errors))
+            if len(errors) == before:
+                provided.add(key)
+    return ConfigLoad(config=config, errors=tuple(errors), provided=frozenset(provided))
 
 
 def validate_values(values: Mapping[str, Any]) -> Tuple[Dict[str, Any], List[ConfigError]]:
@@ -657,7 +684,6 @@ SCHEMA_KEYS: Tuple[str, ...] = (
     "prefetch.enabled",
     "prefetch.token_budget",
     "prefetch.max_latency_ms",
-    "prefetch.query_rewrite",
     "gate.min_score",
     "gate.min_coverage",
     "ranking.w_rrf",
@@ -667,7 +693,6 @@ SCHEMA_KEYS: Tuple[str, ...] = (
     "embeddings.enabled",
     "embeddings.backend",
     "formation.mode",
-    "formation.llm",
     "vault.projection",
     "vault.ingest_human_edits",
     "trust.injection_policy_extracted",

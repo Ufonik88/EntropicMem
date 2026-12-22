@@ -39,7 +39,9 @@ _GENERIC_PATTERNS: List[tuple] = [
     ("email", r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Z|a-z]{2,}\b", 0.95),
     ("phone_intl", r"\b\+?[1-9]\d{1,2}[-.\s]?\(?\d{1,4}\)?[-.\s]?\d{3,4}[-.\s]?\d{3,4}\b", 0.7),
     ("api_key", r"\b(?:sk|pk|api|key|token)[_-][A-Za-z0-9]{20,}\b", 0.9),
-    ("password", r"(?:password|passwd|pwd|secret)\s*[=:]\s*\S+", 0.85),
+    ("api_key", r"\b(?:ghp_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|glpat-[A-Za-z0-9_-]{20,}|AIza[0-9A-Za-z_-]{20,})\b", 0.95),
+    ("api_key", r"(?i)\bAuthorization\s*:\s*Bearer\s+\S+", 0.9),
+    ("password", r"(?i)(?:password|passwd|pwd|passphrase|secret)\s*[=:]\s*\S+", 0.85),
     ("ip_address", r"\b(?:\d{1,3}\.){3}\d{1,3}\b", 0.5),
     ("credit_card", r"\b(?:\d[ -]*?){13,16}\b", 0.6),
 ]

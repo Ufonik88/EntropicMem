@@ -73,6 +73,8 @@ def scope_from_payload(payload: Dict[str, Any]) -> Scope:
         chat_type=str(raw.get("chat_type") or ""),
         author=str(raw.get("author") or ""),
         is_owner=bool(raw.get("is_owner", False)),
+        guest=bool(raw.get("guest", False)),
+        hidden_domains=tuple(str(d) for d in (raw.get("hidden_domains") or ()) if str(d)),
     )
 
 
@@ -126,6 +128,7 @@ def _enqueue_reconcile(conn, payload: Dict[str, Any], scope: Scope) -> None:
         "reconcile",
         {"scope": payload.get("scope") or {}, "commit": _commit_block(payload)},
         dedupe_key=f"reconcile:{scope.profile}:{scope.user}:{scope.chat}",
+        requeue_finished=True,
     )
 
 
@@ -151,6 +154,8 @@ def _write_candidates(
     confidence_cap: Optional[float] = None,
     pending_ttl_days: int = 30,
     injection_policy: Optional[Tuple[str, str]] = None,
+    turn_map: Optional[List[List[int]]] = None,
+    has_turn_map: bool = False,
 ) -> int:
     """Quarantine each candidate as a pending memory; return how many were new.
 
@@ -173,6 +178,17 @@ def _write_candidates(
     tags = ("extracted",)
     if origin and origin not in ("auto_extracted", "auto_extract"):
         tags = ("extracted", f"origin:{origin}")
+    def _mapped_turn(seq: int) -> Optional[int]:
+        if not has_turn_map:
+            return seq if seq >= 0 else None
+        covered = None
+        for pair in sorted(turn_map or [], key=lambda item: int(item[0])):
+            if int(pair[0]) <= seq:
+                covered = int(pair[1])
+            else:
+                break
+        return covered
+
     written = 0
     for candidate in candidates:
         confidence = float(candidate.confidence)
@@ -186,7 +202,7 @@ def _write_candidates(
             confidence=confidence,
             source="auto_extracted",
             source_session=session_id,
-            source_turn=(candidate.source_turn if candidate.source_turn >= 0 else None),
+            source_turn=_mapped_turn(candidate.source_turn),
             author_id=candidate.author_id,
             evidence=candidate.evidence_quote,
             tags=tags,
@@ -242,6 +258,8 @@ def make_extract_window_handler():
                 origin="auto_extracted",
                 pending_ttl_days=_ttl_days(payload),
                 injection_policy=injection_policy_from_payload(payload),
+                turn_map=payload.get("turn_map"),
+                has_turn_map="turn_map" in payload,
             )
             if written:
                 _enqueue_reconcile(conn, payload, scope)

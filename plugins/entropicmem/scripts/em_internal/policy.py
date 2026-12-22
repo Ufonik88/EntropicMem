@@ -24,14 +24,29 @@ DOMAIN_DEFAULT_TIER = {
 }
 
 _SECRET_PATTERNS = [
-    re.compile(r"(?i)\b(sk|pk)[_-][A-Za-z0-9_-]{10,}\b"),
-    re.compile(r"(?i)\b(api[_-]?key|access[_-]?token|secret[_-]?key)\s*[=:]\s*\S+"),
+    # The key body must contain a digit: `pk_index_on_users_table` is a SQL
+    # index name, not a credential.
+    re.compile(r"(?i)\b(sk|pk)[_-](?=[A-Za-z0-9_-]*\d)[A-Za-z0-9_-]{10,}\b"),
+    re.compile(r"(?i)\b(api[\s_-]?key|access[\s_-]?token|secret[\s_-]?key)\s*(?:[=:]|\bis\b)\s*\S+"),
     re.compile(r"(?i)-----BEGIN (RSA |OPENSSH |EC )?PRIV" r"ATE KEY-----"),
-    # "my password is hunter2" is as much a credential as "password=hunter2":
-    # the natural-phrasing form reached the store verbatim while only the
-    # =/: shapes were caught, so "is" joins the separators. The \b after the
-    # keyword keeps "passwordist"-shaped words from matching.
-    re.compile(r"(?i)\b(password|passwd|pwd)\b\s*(?:is|[=:])\s*\S+"),
+    # Common platform token shapes: GitHub classic/fine-grained, GitLab, Google.
+    re.compile(r"(?i)\bghp_[A-Za-z0-9]{20,}\b"),
+    re.compile(r"(?i)\bgithub_pat_[A-Za-z0-9_]{20,}\b"),
+    re.compile(r"(?i)\bglpat-[A-Za-z0-9_-]{20,}\b"),
+    re.compile(r"\bAIza[0-9A-Za-z_-]{20,}\b"),
+    # An Authorization header carries the credential after Bearer.
+    re.compile(r"(?i)\bAuthorization\s*:\s*Bearer\s+\S+"),
+    # "my password is hunter2" is as much a credential as "password=hunter2".
+    # A natural-phrase "password/passphrase is <word>" only blocks when the
+    # value looks like a credential (a digit or symbol, or quoted), so prose
+    # such as "the password is required for login" stays writable. passwd/pwd
+    # keep their historical broad match.
+    re.compile(r"(?i)\b(password|passwd|pwd|passphrase)\b\s*[=:]\s*\S+"),
+    re.compile(
+        r"(?i)\b(password|passphrase)\b\s+is\s+"
+        r"(?:\"[^\"]+\"|'[^']+'|\S*[0-9!@#$%^&*()_+\-=\[\]{};:,.<>?/\\|~`]\S*)"
+    ),
+    re.compile(r"(?i)\b(passwd|pwd)\b\s+is\s+\S+"),
     re.compile(r"(?i)\bVaultKnox master password\b"),
     re.compile(r"(?i)\b(aws_secret_access_key|xox[baprs]-)\S+"),
     re.compile(r"(?i)\bsk_live_[A-Za-z0-9]+\b"),
@@ -54,6 +69,16 @@ def detect_secret(content: str) -> bool:
     if not content:
         return False
     return any(p.search(content) for p in _SECRET_PATTERNS)
+
+
+def redact_secrets(content: str) -> str:
+    """Replace every span matched by the write-policy secret patterns."""
+    if not content:
+        return content
+    out = content
+    for pattern in _SECRET_PATTERNS:
+        out = pattern.sub("[REDACTED]", out)
+    return out
 
 
 def evaluate_write(

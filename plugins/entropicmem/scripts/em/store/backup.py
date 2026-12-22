@@ -62,7 +62,6 @@ from pathlib import Path
 from typing import Any, Optional
 
 from ..clock import parse_iso, to_iso, utc_now
-from .locking import FileLock
 
 #: Written manifest format. ``2`` = a directory snapshot with a ``files`` list.
 #: ``1`` = the pre-3.1 flat layout (one ``.db`` beside a ``.json``); still read
@@ -699,9 +698,10 @@ class BackupManager:
                 assert_safe_db_path(self.db_path)
             except MigrationRefused as exc:
                 raise RestoreRefused(f"{exc} (pass allow_live=True for a real restore)") from exc
-        lock = self.db_path.with_name(self.db_path.name + ".lock")
-        if FileLock.probe(lock):
-            raise RestoreRefused("the provider is running (database lock is held); stop it first")
+        from .liveness import provider_running
+
+        if provider_running(self.db_path):
+            raise RestoreRefused("the provider is running; stop it first")
         report = self.verify(info)
         if not report.ok:
             raise RestoreRefused("backup failed verification: " + "; ".join(report.problems))

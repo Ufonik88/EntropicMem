@@ -33,7 +33,13 @@ from typing import Any, Dict, Optional, Tuple, Union
 from ..store.migrations import LATEST
 from ..store.types import Scope
 
-__all__ = ["StoreVersionError", "open_engine", "store_kind"]
+__all__ = [
+    "StoreEncryptedError",
+    "StoreVersionError",
+    "open_engine",
+    "store_encrypted",
+    "store_kind",
+]
 
 V2 = "v2"
 V3 = "v3"
@@ -68,14 +74,43 @@ class StoreVersionError(RuntimeError):
     """The store cannot be served by this build — too new, or not ours."""
 
 
+class StoreEncryptedError(StoreVersionError):
+    """The store is encrypted at rest and must be decrypted before opening."""
+
+
+def store_encrypted(db_path: Union[Path, str]) -> bool:
+    """True when the store's directory carries the encryption marker.
+
+    Checked before the file-exists test so an encrypted store whose plaintext
+    ``memory.db`` is absent is refused rather than treated as a fresh store to
+    create.
+    """
+    try:
+        from em_internal.security import ENCRYPTED_MARKER
+    except Exception:  # pragma: no cover - security module always ships
+        ENCRYPTED_MARKER = ".encrypted"
+    return (Path(db_path).parent / ENCRYPTED_MARKER).exists()
+
+
+def _encrypted_error() -> str:
+    try:
+        from em_internal.security import ENCRYPTED_STORE_ERROR
+    except Exception:  # pragma: no cover
+        return "memory store is encrypted — run 'entropicmem security disable' to decrypt it first"
+    return ENCRYPTED_STORE_ERROR
+
+
 def store_kind(db_path: Union[Path, str]) -> str:
     """Return :data:`V2` or :data:`V3` for the store at ``db_path``.
 
     A path that does not exist yet is :data:`V2`: the v2 engine creates it, which
     is what happened before this module existed, so a fresh install is unchanged.
-    Raises :class:`StoreVersionError` for anything this build must not open.
+    Raises :class:`StoreEncryptedError` while the encryption marker exists, and
+    :class:`StoreVersionError` for anything else this build must not open.
     """
     path = Path(db_path)
+    if store_encrypted(path):
+        raise StoreEncryptedError(_encrypted_error())
     if not path.is_file():
         return V2
 
@@ -155,6 +190,7 @@ def open_engine(
     # engine has no such seam and accepts (ignores) it, so callers can pass it
     # unconditionally.
     injection_policy: Any = None,
+    publish_scope: Optional[str] = None,
 ):
     """Open the engine the store's schema calls for.
 
@@ -189,6 +225,7 @@ def open_engine(
             embed_query=embed_query,
             embedding_model=embedding_model,
             injection_policy=injection_policy,
+            publish_scope=publish_scope,
         )
 
     from memory_engine import MemoryEngine
@@ -196,6 +233,7 @@ def open_engine(
     return MemoryEngine(
         db_path,
         profile_id=profile_id,
+        publish_scope=publish_scope,
         hermes_home=hermes_home,
         pii_locales=pii_locales or [],
     )

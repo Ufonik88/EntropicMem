@@ -39,13 +39,11 @@ ENTRY_POINT_VALUE = "entropicmem_plugin:register"
 #: the same file's later shape. Do not raise it without the same evidence.
 REQUIRES_HERMES = ">=0.21.3"
 
-#: Flat modules that are CLI/ops entry points, never imported by the engine. They
-#: are excluded from the wheel deliberately (the CLI is reachable as
-#: `hermes entropicmem` through the shipped `cli.py`; a top-level module named
-#: `entropicmem` beside the distribution of the same name is a collision this card
-#: does not need). If one starts being imported by `em`/`em_internal`, the
+#: Flat modules that are CLI/ops entry points, never imported by the engine or
+#: the shipped CLI. `parity_audit` is a dev-only ops script; it stays out of the
+#: wheel. If one starts being imported by `em`/`em_internal` or `cli.py`, the
 #: derivation below pulls it in and this tuple has to move with it.
-_NOT_ENGINE_MODULES = ("entropicmem", "graph_static", "parity_audit")
+_NOT_ENGINE_MODULES = ("parity_audit",)
 
 
 # ── the derivation: what the engine actually imports ──────────────────────────
@@ -76,17 +74,25 @@ def _imports(path: Path) -> set[str]:
 def required_flat_modules() -> set[str]:
     """The import closure of flat modules the engine needs, derived from the source.
 
-    Start from every flat module imported anywhere under `em/` or `em_internal/`,
-    then close over the flat modules *those* import — `memory_engine` imports
-    `graph_query`, `pii`, `stopwords` and `temporal`; `session_digest` imports
-    `textutil`. Deriving it is the point: a new dependency fails on its first
-    commit instead of on a user's `pip install`.
+    Start from every flat module imported anywhere under `em/` or `em_internal/`
+    plus the shipped `cli.py` (which imports `entropicmem`, whose import closure
+    includes `graph_static`), then close over the flat modules *those* import —
+    `memory_engine` imports `graph_query`, `pii`, `stopwords` and `temporal`;
+    `session_digest` imports `textutil`. Deriving it is the point: a new
+    dependency fails on its first commit instead of on a user's `pip install`.
     """
     flat = _flat_modules()
     needed: set[str] = set()
-    for package in ("em", "em_internal"):
-        for path in (SCRIPTS / package).rglob("*.py"):
-            needed |= _imports(path) & flat
+    roots = [
+        path
+        for package in ("em", "em_internal")
+        for path in (SCRIPTS / package).rglob("*.py")
+    ]
+    cli = PLUGIN / "cli.py"
+    if cli.is_file():
+        roots.append(cli)
+    for path in roots:
+        needed |= _imports(path) & flat
     frontier = list(needed)
     while frontier:
         for dependency in _imports(SCRIPTS / f"{frontier.pop()}.py") & flat:

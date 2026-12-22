@@ -15,8 +15,6 @@ import sys
 import uuid
 from pathlib import Path
 
-import pytest
-
 REPO = Path(__file__).resolve().parents[2]
 SCRIPTS = REPO / "plugins" / "entropicmem" / "scripts"
 FIXTURES = REPO / "tests" / "fixtures" / "db"
@@ -27,7 +25,7 @@ from em.jobs.cli import run_worker  # noqa: E402
 from em.store.backup import BackupManager  # noqa: E402
 from em.store.db import Store  # noqa: E402
 from em.store.jobs import JobQueue  # noqa: E402
-from em.store.migrations import MigrationRefused, assert_safe_db_path, migrate  # noqa: E402
+from em.store.migrations import migrate  # noqa: E402
 
 
 def _v3_db(path: Path) -> Path:
@@ -125,19 +123,13 @@ def test_v2_database_is_refused_and_left_byte_identical(tmp_path):
     assert not db.with_name(db.name + "-shm").exists()
 
 
-def test_non_test_path_is_refused_and_creates_nothing():
+def test_a_missing_live_store_is_refused_and_creates_nothing():
     target_dir = Path.home() / f".em-worker-guard-{uuid.uuid4().hex}"
     target = target_dir / "memory.db"
     try:
-        assert_safe_db_path(target)
-    except MigrationRefused:
-        pass
-    else:
-        pytest.skip("home directory is inside a temp/test location here")
-    try:
         out = _cli(target)
         assert out.returncode == 1
-        assert "not inside a temporary or test path" in out.stderr
+        assert "not a v3 database" in out.stderr
         assert not target_dir.exists()
     finally:
         shutil.rmtree(target_dir, ignore_errors=True)
@@ -179,22 +171,26 @@ def test_unknown_type_is_refused_in_process(tmp_path, capsys):
     assert _statuses(db) == ["queued"]  # refused before any handle is opened
 
 
-def test_non_test_path_refusal_is_returned_not_raised(capsys):
-    """The cron entry converts MigrationRefused into exit 1 — never a crash."""
+def test_a_v3_store_at_the_live_path_runs_and_a_v2_store_refuses(tmp_path, capsys):
+    """4.5: the worker serves the live v3 path and never migrates a v2 one."""
     target_dir = Path.home() / f".em-worker-guard-{uuid.uuid4().hex}"
     target = target_dir / "memory.db"
     try:
-        assert_safe_db_path(target)
-    except MigrationRefused:
-        pass
-    else:
-        pytest.skip("home directory is inside a temp/test location here")
-    try:
-        rc = run_worker(target, once=True)  # must not raise
+        target_dir.mkdir(parents=True)
+        _v3_db(target)
+        rc = run_worker(target, once=True)
         captured = capsys.readouterr()
-        assert rc == 1
-        assert "not inside a temporary or test path" in captured.err
-        assert not target_dir.exists()
+        assert rc == 0 and "not a v3 database" not in captured.err
+        assert target.exists()
+
+        # A v2-shaped file at the live path is still refused, untouched.
+        v2 = target_dir / "v2.db"
+        shutil.copy(FIXTURES / "v2_7_0.db", v2)
+        before = v2.read_bytes()
+        rc = run_worker(v2, once=True)
+        captured = capsys.readouterr()
+        assert rc == 1 and "not a v3 database" in captured.err
+        assert v2.read_bytes() == before
     finally:
         shutil.rmtree(target_dir, ignore_errors=True)
 

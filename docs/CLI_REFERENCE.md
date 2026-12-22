@@ -81,9 +81,9 @@ All commands: `python3 ~/.hermes/plugins/entropicmem/scripts/entropicmem.py <cmd
 
 | Command | Description |
 |---------|-------------|
-| `worker run [--once] [--types TYPE ...] [--max-seconds N]` | Run registered workers (e.g., backup). `--once` runs at most one job; otherwise runs until idle or `--max-seconds`. Unknown `--types` exits 1. Refuses live path unless `ENTROPICMEM_ALLOW_LIVE_MIGRATION=1`. Prints one JSON line: `{"done": n, "failed": n, "dead": n, "lost": n}`. Exit code 1 if any job is `dead`. Database path: `ENTROPICMEM_MEMORY_DB`, else `$HERMES_HOME/entropicmem/memory.db`. |
+| `worker run [--once] [--types TYPE ...] [--max-seconds N]` | Run registered workers (e.g., backup, maintenance). `--once` runs at most one job; otherwise runs until idle or `--max-seconds`. Unknown `--types` exits 1. Refuses a database that is not v3; never migrates. Prints one JSON line: `{"done": n, "failed": n, "dead": n, "lost": n}`. Exit code 1 if any job is `dead`. Database path: `ENTROPICMEM_MEMORY_DB`, else `$HERMES_HOME/entropicmem/memory.db`. |
 
-*After the v3 cutover*, you may run the worker hourly via cron: `0 * * * * ENTROPICMEM_ALLOW_LIVE_MIGRATION=1 python3 ~/.hermes/plugins/entropicmem/scripts/entropicmem.py worker run --types backup`
+*After the v3 cutover*, you may run the worker hourly via cron: `0 * * * * python3 ~/.hermes/plugins/entropicmem/scripts/entropicmem.py worker run --max-seconds 120`
 
 ## Provenance & sync
 

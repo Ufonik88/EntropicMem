@@ -62,6 +62,7 @@ def ensure_embedding_model(conn: sqlite3.Connection, model: str) -> Optional[str
         "embed_backfill",
         {"model": wanted},
         dedupe_key=f"embed_backfill:{wanted}",
+        requeue_finished=True,
     )
 
 
@@ -151,7 +152,13 @@ def make_embed_backfill_handler(service: EmbeddingService) -> Callable:
     """Handler for ``embed_backfill`` jobs: fill a model, then record it."""
 
     def handle(job, ctx) -> None:
-        model = str(job.payload.get("model") or service.model or "").strip()
+        payload_model = str(job.payload.get("model") or "").strip()
+        if payload_model and service.model and payload_model != service.model:
+            raise PermanentJobError(
+                f"embed_backfill model {payload_model!r} does not match the "
+                f"worker's configured model {service.model!r}"
+            )
+        model = payload_model or service.model or ""
         if not model:
             raise PermanentJobError("embed_backfill job has no model")
         if not service.available:

@@ -67,7 +67,7 @@ memory:
   provider: entropicmem
 ```
 
-This enables the 7 `entropicmem_*` tools, the 5 lifecycle hooks, and prefetch injection. Configuration keys: [README.md](README.md). Full guide: [skills/entropicmem/references/HERMES_INTEGRATION.md](skills/entropicmem/references/HERMES_INTEGRATION.md). Install, verification, and uninstall detail: [docs/SELF_INSTALL.md](docs/SELF_INSTALL.md).
+This enables the 9 `entropicmem_*` tools, the 6 lifecycle hooks, and prefetch injection. Configuration keys: [README.md](README.md). Full guide: [skills/entropicmem/references/HERMES_INTEGRATION.md](skills/entropicmem/references/HERMES_INTEGRATION.md). Install, verification, and uninstall detail: [docs/SELF_INSTALL.md](docs/SELF_INSTALL.md).
 
 ---
 
@@ -94,7 +94,7 @@ The MCP server can report unhandled request and startup errors to Sentry. It is 
 cat >> ~/.config/entropicmem/sentry.env <<'ENVENTRY'
 SENTRY_DSN="https://<public-key>@<host>/<project-id>"
 SENTRY_ENVIRONMENT="production"
-# SENTRY_RELEASE="entropicmem@3.0.5"   # default: the package version
+# SENTRY_RELEASE="entropicmem@3.0.6"   # default: the package version
 ENVENTRY
 chmod 600 ~/.config/entropicmem/sentry.env
 ```

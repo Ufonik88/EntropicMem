@@ -130,6 +130,9 @@ class ScopeContext:
     #: ``is_owner`` for a per-turn bucket. Not part of :attr:`scope_key`:
     #: owner-ness is already an input to it.
     owner_user_ids: Tuple[str, ...] = field(default=())
+    #: The config's ``guest_hidden_domains`` (EM-118/3.0.6): domains a guest
+    #: never sees. Carried onto the read Scope so SQL readers inherit it.
+    guest_hidden_domains: Tuple[str, ...] = field(default=())
 
     # -- construction -------------------------------------------------------
 
@@ -161,6 +164,12 @@ class ScopeContext:
             is_owner = True
         else:
             is_owner = _is_owner_for(user_id, owners)
+        raw_hidden = config.get("guest_hidden_domains")
+        if raw_hidden is None:
+            raw_hidden = config.get("scope.guest_hidden_domains")
+        hidden = tuple(
+            _clean(u) for u in (raw_hidden or ()) if _clean(u)
+        ) if isinstance(raw_hidden, (list, tuple, set)) else ()
         return cls(
             profile=_clean(kw.get("agent_identity")),
             user=user,
@@ -168,6 +177,7 @@ class ScopeContext:
             chat_type=chat_type,
             is_owner=is_owner,
             owner_user_ids=owners,
+            guest_hidden_domains=hidden,
         )
 
     # -- per turn ----------------------------------------------------------
@@ -233,6 +243,7 @@ class ScopeContext:
             self.author,
             "1" if self.is_owner else "0",
             "1" if self.author_is_bot else "0",
+            ",".join(self.guest_hidden_domains),
         )
         return hashlib.sha256("\x1f".join(parts).encode("utf-8")).hexdigest()
 
@@ -255,6 +266,10 @@ class ScopeContext:
             chat_type=self.chat_type,
             author=self.author,
             is_owner=self.is_owner,
+            guest=not self.is_owner,
+            hidden_domains=(
+                tuple(self.guest_hidden_domains) if not self.is_owner else ()
+            ),
         )
 
     def write_scope(self) -> Scope:

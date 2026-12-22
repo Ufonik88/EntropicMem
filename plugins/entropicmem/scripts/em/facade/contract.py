@@ -65,6 +65,7 @@ PROVIDER_CALLS: Dict[str, tuple[frozenset[str], frozenset[int]]] = {
         frozenset({"from_date", "limit", "to_date"}),
         frozenset({0}),
     ),
+    "list_facts": (frozenset({"limit"}), frozenset({0})),
     "list_pending": (frozenset({"limit"}), frozenset({0})),
     "next_episode_wave": (frozenset(), frozenset({1})),
     "pinned_constraints": (frozenset({"limit"}), frozenset({0})),

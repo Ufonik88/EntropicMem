@@ -105,7 +105,6 @@ def test_the_refusal_names_the_card(tmp_path, monkeypatch):
     "call",
     [
         lambda a: entropicmem.cmd_triple(a),
-        lambda a: entropicmem.cmd_embed(a),
         lambda a: entropicmem.cmd_memory(a),
         lambda a: entropicmem.cmd_publish(a),
         lambda a: entropicmem.cmd_pull(a),
@@ -119,8 +118,6 @@ def test_each_v2_only_command_refuses_on_v3(call, tmp_path, monkeypatch, engine_
     on_v3(monkeypatch, make_v3(tmp_path))
     args = argparse.Namespace(
         triple_command="stats",
-        embed_command=None,
-        rebuild=True,          # cmd_embed's refused branch
         memory_command="project",
         scope="own",
         related=None,

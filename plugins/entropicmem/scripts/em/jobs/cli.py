@@ -14,7 +14,6 @@ from pathlib import Path
 from em.jobs.registry import KNOWN_JOB_TYPES, build_registry
 from em.jobs.worker import JobWorker
 from em.store.db import Store, open_db
-from em.store.migrations import MigrationRefused, assert_safe_db_path
 
 # Columns from migration 0002. A table named ``jobs`` with a different shape
 # is not v3, and this command will not migrate it into one.
@@ -25,6 +24,24 @@ _V3_JOB_COLUMNS = frozenset({
 })
 
 _KNOWN_TYPES = KNOWN_JOB_TYPES
+
+
+def _load_embeddings_config():
+    """Load the typed embeddings config the way ``doctor`` reads config."""
+    try:
+        import entropicmem
+
+        _, loaded = entropicmem._doctor_config()
+        if loaded is not None:
+            return loaded.config.embeddings
+    except Exception:
+        pass
+    try:
+        from em.config import Config
+
+        return Config().embeddings
+    except Exception:
+        return None
 
 
 def run_worker(
@@ -40,12 +57,8 @@ def run_worker(
         print("unknown job type: " + ", ".join(unknown), file=sys.stderr)
         return 1
 
-    try:
-        assert_safe_db_path(db_path)
-    except MigrationRefused as exc:
-        print(exc, file=sys.stderr)
-        return 1
-
+    # The path guard belongs to migration. This command never migrates, and
+    # `_is_v3` proves the store is already a migrated v3 database.
     if not _is_v3(db_path):
         print(
             f"refusing to run: {db_path} is not a v3 database "
@@ -55,7 +68,9 @@ def run_worker(
         return 1
 
     selected = list(types) if types else list(_KNOWN_TYPES)
-    registry = build_registry(db_path, types=selected)
+    registry = build_registry(
+        db_path, types=selected, embeddings=_load_embeddings_config()
+    )
 
     store = Store(str(db_path))
     try:

@@ -57,7 +57,6 @@ REQUIRED_SCHEMA_KEYS = {
     "core.writable_by_agent",
     "embeddings.backend",
     "formation.mode",
-    "formation.llm",
     "vault.projection",
     "paths.vault_path",
 }

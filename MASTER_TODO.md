@@ -1,5 +1,25 @@
 # EntropicMem — MASTER TODO
 
+> **2026-12-22: EntropicMem 3.0.6 implementation pass complete locally on
+> branch `fix/3.0.6` (cut from `origin/main` at `310bcff`; uncommitted, not
+> pushed, not merged).** All plan cards 1.1–9.1 are implemented: Phase 1 quick
+> wins, Phase 2 write safety, Phase 3 config/access, Phase 4 jobs/embeddings/
+> retention/reconcile, Phase 5 forget cleanup + ULID ids, Phase 6 retrieval,
+> Phase 7 durability/encryption, Phase 8 docs + `tests/seams/` + CI updates, and
+> the 3.0.6 version bump/changelog. **Verification:** full suite green on Python
+> 3.12 and Python 3.10 (see `docs/plan/BASELINE.md`; figures stamped at
+> `310bcff`), `ruff check .` clean; GitHub CI has not run because the branch is
+> unpushed. **Not done (owner-gated in plan §10/§9.2):** tag/release/catalog
+> re-pin, the v3 live-store cutover, the embeddings prune run, merging blank-
+> profile rows, docs-size reduction and 3.1.0 candidates. Card 8.2's seam suite
+> covers all six areas, with recurring-job seam coverage on the four
+> `requeue_finished` producers (`project_vault`, `reindex_vault`,
+> `embed_backfill`, `reconcile`) rather than all twelve `KNOWN_JOB_TYPES`. Extra
+> existing test edits beyond 1.2/9.1: `test_em407_config.py`, `test_em407_wiring.py`,
+> `test_em703_injection_policy.py`, `test_em_cli_on_v3.py`, `test_em_cli_refusals.py`
+> and `test_em_worker_cli.py` (see CHANGELOG/plan record). The live store and
+> the Marketplace entry are untouched.
+
 **The single canonical "where are we" document.** Every agent reads this before
 and after any development task, on any harness. It is deliberately short and
 fact-checked rather than complete: the detail lives in the two plan files it
@@ -723,7 +743,7 @@ stop-state: what is done, the evidence, and the exact counts.
 
 ---
 
-**Last reconciled:** 2026-12-10, against branch `main` at `dc68d87` (the
+**Last reconciled:** 2026-12-22, against branch `fix/3.0.6` at `310bcff` (the 3.0.6 implementation pass is complete in the uncommitted working tree; this is the base commit it was cut from, not a claim of a commit or merge. The previous reconciliation was 2026-12-10, against branch `main` at `dc68d87`: the
 audit backlog closed: discoverability, hygiene and three measured perf
 wins, with the figures stamp one docs-only commit later; before them the
 dashboard-schema and engine-open wins at `fe0741b`, the figures read
@@ -814,13 +834,16 @@ ancestor of the branch.
 
 ## Where we are
 
-### Released line — **done and frozen**
+### Released line
 
-**`v2.8.1`**, tag at `7e02412` on the protected `release/2.8.x`. This is what the
-Hermes plugin catalog pins (`entropicmem` 2.8.1) and what users install. It
-contains **no v3 code and no new features**: it is 2.8.0 plus safety fixes. Its
-one user-visible change is that semantic recall now needs
-`embeddings_enabled: true`. Nothing on this line changes without the owner.
+**Current released line: `release/3.0.x` — latest tag `v3.0.5` (2026-12-09).**
+The Hermes plugin catalog currently pins **3.0.4** (`f406ef4`, verified live
+2026-12-22; 9 tools, 6 hooks); it has not re-pinned to 3.0.5 yet.
+
+The previous line, **`v2.8.1`** (tag at `7e02412` on the protected, frozen
+`release/2.8.x`), contains no v3 code: it was 2.8.0 plus safety fixes and is
+kept for its existing pins and history. Nothing on `release/2.8.x` changes
+without the owner.
 
 > **There is no 2.8.x work left to do.** 2.8.1 is implemented, tagged, published
 > as the repo's Latest release (2026-09-27), catalog-pinned, and install-verified.
@@ -1709,6 +1732,13 @@ Only the parts a later reader needs to know. The full ledger with commit SHAs is
 ---
 
 ## What is next
+
+**3.0.6 is implemented locally on `fix/3.0.6` and awaits the owner's handback
+(plan §9.2): review/commit/push, green CI on the exact SHA, then the owner's
+tag/release/catalog re-pin — none of those were performed.** The plan's
+owner-only items remain untouched: the v3 live-store cutover, the embeddings
+prune run, blank-profile row merge, docs-size cleanup and the 3.1.0
+candidates. The rest of this section is the prior maintenance record:
 
 **The one card in flight is MNT W48, the weekly coverage card: `em/mcp_server.py` covered in-process on the local branch `w48/coverage-mcp-server` (24.7%→100%, 19 new tests, 10 mutation checks red), built and gated with the GitHub side handed to GitHubGert.** Outside that maintenance card, nothing agent-owned is left to build on `main`: S5–S9 are complete and the file is waiting on the owner's cutover and flip calls. The OpenBot bridge is on `main` —
 built at `bda39c6`, merged via PR #22 at `bba866f` (2026-11-22); the marketplace

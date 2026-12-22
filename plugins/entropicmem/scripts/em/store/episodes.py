@@ -61,6 +61,31 @@ def _redact(text: str) -> str:
         return text
 
 
+def _strip_secrets(text: str) -> str:
+    """Remove credentials from a transcript chunk, whatever its sensitivity.
+
+    Applies v2's narrow write-time PII rule (api_key/password) plus every span
+    matched by the write policy's secret patterns. The digest is computed from
+    this text, so retrying the same message still converges onto one row.
+    """
+    if not text:
+        return ""
+    out = text
+    try:
+        from pii import check_pii
+
+        out = check_pii(out, mode="redact")["text"]
+    except Exception:  # pragma: no cover - never fail a capture on redaction
+        pass
+    try:
+        from em_internal.policy import redact_secrets
+
+        out = redact_secrets(out)
+    except Exception:  # pragma: no cover
+        pass
+    return out
+
+
 class EpisodeStore:
     """Writes to ``episodes`` and ``transcript_chunks``.
 
@@ -97,6 +122,7 @@ class EpisodeStore:
             role, author_id, ts = _message_meta(message)
             if sensitivity not in ("public", "internal"):
                 text = _redact(text)
+            text = _strip_secrets(text)
             digest = chunk_digest(session_id, seq, role, text)
             cur = self._conn.execute(
                 "INSERT OR IGNORE INTO transcript_chunks (digest, session_id, seq, role,"
@@ -368,8 +394,13 @@ class EpisodeStore:
         params: list[Any] = [match, scope.profile, scope.user]
         clauses = ["e.scope_profile=?", "e.scope_user=?"]
         if time_range:
-            clauses.append("e.created_at >= ? AND e.created_at <= ?")
-            params.extend(time_range)
+            start, end = time_range
+            if start:
+                clauses.append("COALESCE(e.start_at, e.created_at) >= ?")
+                params.append(start)
+            if end:
+                clauses.append("COALESCE(e.start_at, e.created_at) <= ?")
+                params.append(end)
         params.append(limit)
         rows = self._conn.execute(
             "SELECT e.* FROM episodes_fts f JOIN episodes e ON e.rid = f.rowid"
@@ -386,8 +417,13 @@ class EpisodeStore:
         like = f"%{q}%"
         values: list[Any] = [scope.profile, scope.user, like, like]
         if time_range:
-            clauses.append("created_at >= ? AND created_at <= ?")
-            values.extend(time_range)
+            start, end = time_range
+            if start:
+                clauses.append("COALESCE(start_at, created_at) >= ?")
+                values.append(start)
+            if end:
+                clauses.append("COALESCE(start_at, created_at) <= ?")
+                values.append(end)
         values.append(limit)
         rows = self._conn.execute(
             f"SELECT * FROM episodes WHERE {' AND '.join(clauses)} ORDER BY created_at DESC LIMIT ?", values

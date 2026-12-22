@@ -149,7 +149,6 @@ def test_timeline_on_v3(tmp_path):
     "args, needle",
     [
         (("triple", "stats"), "S5"),
-        (("embed", "--rebuild"), "S3"),
         (("publish",), "S5"),
         (("pull",), "S5"),
         (("memory", "project"), "S6"),

@@ -1,5 +1,35 @@
 # EntropicMem: remaining plan (from the 2.8.1 safe point)
 
+> **2026-12-22: EntropicMem 3.0.6 implementation pass complete locally on
+> branch `fix/3.0.6` (cut from `origin/main` at `310bcff`; uncommitted, not
+> pushed, not merged).** All plan cards 1.1–9.1 implemented and verified:
+> 3.0.6 quick wins and packaging; write safety (scope, secrets, locale
+> redaction, tags, duplicates, promotion, vault notes); config wiring and guest
+> isolation with scope-before-LIMIT; recurring jobs, embeddings consent, v3
+> `embed --rebuild`, redacted transcript capture/retention and maintenance/
+> daily backup, turn-map extraction and single-valued reconcile; forget cleanup
+> and v3 `mem_<ULID>` CLI ids; retrieval fixes (embedding gate + threshold
+> fallback, extraction negatives/user-only, round-robin search/time filters,
+> newest-N timelines, prefetch invalidation/dedup keying, per-view core
+> baseline, short ids); live provider locks + capsule WAL cleanup; atomic v2
+> writes, archive provenance/delete event, content-free forget tombstones and
+> dated LIKE recall; encryption coverage/refusals/liveness; docs truth;
+> `tests/seams/` + CI CLI/build/Windows checks; version bump to 3.0.6 and
+> CHANGELOG. **Verification:** full suite green on Python 3.12 and 3.10
+> (figures in `BASELINE.md`/`suite_figures.json` at `310bcff`), `ruff check .`
+> clean; GitHub CI was not run (branch unpushed). **Skipped/deferred (owner-
+> only in plan §10):** release/tag/catalog re-pin (§9.2), live-store cutover,
+> embeddings prune run, blank-profile merge, docs-size reduction, 3.1.0
+> candidates. **Seam reduction:** recurring-job seam coverage runs the four
+> `requeue_finished` producers (`project_vault`, `reindex_vault`,
+> `embed_backfill`, `reconcile`) 12 cycles, not all twelve `KNOWN_JOB_TYPES`.
+> Extra existing tests changed beyond 1.2/9.1: `test_em407_config.py`,
+> `test_em407_wiring.py`, `test_em703_injection_policy.py`, `test_em_cli_on_v3.py`,
+> `test_em_cli_refusals.py`, `test_em_worker_cli.py` (removed schema
+> expectations for removed keys, v3 `embed --rebuild` no longer refused,
+> worker live-path/init-hint tests for 4.5, and a non-sanitised injection cue
+> for 2.6). The live store and Marketplace entry were untouched.
+
 **Status date:** 2026-10-08 (after Chunk 19). **Where we are: `MASTER_TODO.md` first (the short canonical page), then §11 (cold start), §2 (state), §5 (the ledger).** **Owner:** the owner (GitHub `Ufonik88`). **Builders:** Hermes (implements and merges), Claude Code (reviews, fixes, plans).
 **Replaces:** the "remaining work" parts of the v3 master plan and every earlier hand-off. It does not replace the master plan's card text (see §1).
 

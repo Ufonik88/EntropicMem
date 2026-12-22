@@ -154,6 +154,9 @@ jobs:
       - run: python -m pytest tests/unit -q
         env:
           PYTHONPATH: plugins/entropicmem/scripts
+      - run: python -m pytest tests/seams -q
+        env:
+          PYTHONPATH: plugins/entropicmem/scripts
 
   bench:
     runs-on: ubuntu-latest
@@ -229,6 +232,32 @@ jobs:
               assert (directory / sibling).is_file(), f"missing {sibling} beside the shell"
           print(f"pip-install smoke: {provider.name} loaded from {directory}")
           PY
+
+      # 3.0.6 card 8.2: the installed console script must work from a clean
+      # temporary home outside the checkout (doctor, init, graph export).
+      - name: installed CLI smoke (doctor, init, graph export)
+        run: |
+          TMP_HOME="$(mktemp -d)"
+          trap 'rm -rf "$TMP_HOME"' EXIT
+          export HERMES_HOME="$TMP_HOME"
+          cd /tmp
+          entropicmem --version
+          entropicmem init --vault "$TMP_HOME/vault" --index-db "$TMP_HOME/index.db"
+          entropicmem doctor
+          entropicmem graph export --output-dir "$TMP_HOME/export"
+          test -f "$TMP_HOME/export/graph.html"
+
+      # 3.0.6 card 1.1/8.2: the sdist and wheel must build without setuptools
+      # deprecation warnings.
+      - name: build sdist and wheel without deprecation warnings
+        run: |
+          python -m pip install -q build
+          python -m build --outdir "$RUNNER_TEMP/em-dist" . > "$RUNNER_TEMP/em-build.log" 2>&1
+          cat "$RUNNER_TEMP/em-build.log"
+          if grep -qi "deprecat" "$RUNNER_TEMP/em-build.log"; then
+            echo "setuptools deprecation warning printed during build" >&2
+            exit 1
+          fi
 
   # Commit-identity guard. Fails when any commit in range carries an author or
   # committer email that is not a noreply address.

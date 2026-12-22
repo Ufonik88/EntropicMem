@@ -31,6 +31,7 @@ Stdlib only (plan §3.2).
 
 from __future__ import annotations
 
+import logging
 import re
 import sqlite3
 from dataclasses import dataclass, field
@@ -92,10 +93,17 @@ class GateConfig:
     min_score: float = GATE_MIN_SCORE
     min_cosine: Mapping[str, float] = field(default_factory=lambda: dict(GATE_MIN_COSINE))
     #: §3.6's third support condition needs a cosine, which needs the embedding
-    #: backend and a model name — EM-303. Until then the condition is present but
-    #: **off**, and a caller with a cosine can switch it on and pass ``cosines``.
-    cosine_enabled: bool = False
+    #: backend and a model name. Tri-state: ``False`` keeps it off, ``True``
+    #: turns it on, and ``None`` means "on when a query vector is supplied"
+    #: (the provider's setting; the default stays off for callers with no
+    #: embedding seam).
+    cosine_enabled: Optional[bool] = False
 
+
+log = logging.getLogger("em.retrieval.gate")
+
+#: Models already warned about for having no ``gate.min_cosine`` threshold.
+_WARNED_MISSING_THRESHOLDS: set[str] = set()
 
 DEFAULT_GATE = GateConfig()
 
@@ -301,9 +309,24 @@ def supported(
         return True
     if entity_hit:
         return True
-    if settings.cosine_enabled and cosine is not None and model is not None:
+    cosine_allowed = (
+        settings.cosine_enabled
+        if settings.cosine_enabled is not None
+        else (cosine is not None and model is not None)
+    )
+    if cosine_allowed and cosine is not None and model is not None:
         threshold = settings.min_cosine.get(model)
-        if threshold is not None and cosine >= threshold:
+        if threshold is None and "/" in model:
+            threshold = settings.min_cosine.get(model.rsplit("/", 1)[-1])
+        if threshold is None:
+            if model not in _WARNED_MISSING_THRESHOLDS:
+                _WARNED_MISSING_THRESHOLDS.add(model)
+                log.warning(
+                    "gate: no cosine threshold for model %r in gate.min_cosine; "
+                    "the cosine support condition cannot fire for it",
+                    model,
+                )
+        elif cosine >= threshold:
             return True
     return False
 

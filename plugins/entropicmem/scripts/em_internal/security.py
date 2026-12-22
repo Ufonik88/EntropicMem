@@ -19,6 +19,7 @@ import contextlib
 import json
 import os
 import shutil
+import sqlite3
 import tempfile
 from pathlib import Path
 
@@ -39,6 +40,9 @@ except ImportError:
 ENCRYPTED_MARKER = ".encrypted"
 SALT_FILE = ".salt"
 VAULT_ENCRYPTED_EXT = ".md.enc"
+ENCRYPTED_STORE_ERROR = (
+    "memory store is encrypted — run 'entropicmem security disable' to decrypt it first"
+)
 
 # Known plaintext probe: encrypt_db stores a Fernet token over this constant in
 # the marker so decrypt_db can validate the passphrase against a known test
@@ -62,25 +66,61 @@ def _derive_key(passphrase: str, salt: bytes) -> bytes:
 def _get_fernet(passphrase: str, salt: bytes) -> "Fernet":
     return Fernet(_derive_key(passphrase, salt))
 
-def _ciphertext_files(db_path: Path) -> list:
+def _vault_dir(db_path: Path, vault_path: "Path | None" = None) -> Path:
+    return Path(vault_path) if vault_path is not None else db_path.parent / "vault"
+
+
+def _backup_dir(db_path: Path) -> Path:
+    return db_path.parent / "backups"
+
+
+def _regular_files(root: Path, *, exclude_enc: bool = True) -> list:
+    if not root.is_dir():
+        return []
+    out = []
+    for path in sorted(root.rglob("*")):
+        if not path.is_file() or path.is_symlink():
+            continue
+        if exclude_enc and str(path).endswith(".enc"):
+            continue
+        out.append(path)
+    return out
+
+
+def _encrypted_path(source: Path) -> Path:
+    return Path(str(source) + ".enc")
+
+
+def _ciphertext_files(db_path: Path, vault_path: "Path | None" = None) -> list:
     """All ciphertext files for this DB directory, in decrypt order.
 
-    Order: the DB itself, then WAL/SHM companions, then vault ``*.md.enc``.
+    Order: the DB itself, then WAL/SHM companions, then vault files and
+    snapshots under ``backups/``.
     """
-    files = []
-    enc_db = db_path.with_suffix(db_path.suffix + ".enc")
-    if enc_db.exists():
-        files.append(enc_db)
-    for suffix in ["-wal", "-shm"]:
-        enc_wal = db_path.parent / (db_path.name + suffix + ".enc")
-        if enc_wal.exists():
-            files.append(enc_wal)
-    vault_dir = db_path.parent / "vault"
+    files: list = []
+    seen: set = set()
+
+    def add(path: Path) -> None:
+        key = str(path)
+        if path.exists() and key not in seen:
+            seen.add(key)
+            files.append(path)
+
+    add(_encrypted_path(db_path))
+    for suffix in ("-wal", "-shm"):
+        add(_encrypted_path(db_path.parent / (db_path.name + suffix)))
+    vault_dir = _vault_dir(db_path, vault_path)
     if vault_dir.exists():
-        files.extend(sorted(vault_dir.rglob("*.md.enc")))
+        for path in sorted(vault_dir.rglob("*.enc")):
+            if path.is_file() and not path.is_symlink():
+                add(path)
+    for path in _regular_files(_backup_dir(db_path), exclude_enc=False):
+        if str(path).endswith(".enc"):
+            add(path)
     return files
 
-def _validate_passphrase(fernet: "Fernet", db_path: Path) -> None:
+
+def _validate_passphrase(fernet: "Fernet", db_path: Path, vault_path: "Path | None" = None) -> None:
     """Raise ValueError unless ``fernet`` matches the stored test vector.
 
     encrypt_db embeds a Fernet token over the known ``_VERIFIER_PLAINTEXT`` in
@@ -105,7 +145,7 @@ def _validate_passphrase(fernet: "Fernet", db_path: Path) -> None:
         if plain != _VERIFIER_PLAINTEXT:
             raise ValueError("Encryption verifier mismatch — cannot decrypt")
         return
-    probe = next(iter(_ciphertext_files(db_path)), None)
+    probe = next(iter(_ciphertext_files(db_path, vault_path)), None)
     if probe is not None:
         try:
             fernet.decrypt(probe.read_bytes())
@@ -148,29 +188,63 @@ def _staging_dir(db_path: Path) -> Path:
     return path
 
 
-def _plaintext_files(db_path: Path) -> list:
-    """Every plaintext file that belongs to this DB directory, in encrypt order."""
-    files = []
-    if db_path.exists():
-        files.append(db_path)
+def _plaintext_files(db_path: Path, vault_path: "Path | None" = None) -> list:
+    """Every plaintext file that belongs to this store, in encrypt order.
+
+    Covers the memory database with its WAL/SHM companions, the configured
+    vault (all regular files), and everything under ``backups/``.
+    """
+    files: list = []
+    seen: set = set()
+
+    def add(path: Path) -> None:
+        key = str(path)
+        if path.is_file() and key not in seen:
+            seen.add(key)
+            files.append(path)
+
+    add(db_path)
     for suffix in ("-wal", "-shm"):
-        companion = db_path.with_suffix(db_path.suffix + suffix)
-        if companion.exists():
-            files.append(companion)
-    vault_dir = db_path.parent / "vault"
-    if vault_dir.exists():
-        files.extend(sorted(vault_dir.rglob("*.md")))
+        add(db_path.parent / (db_path.name + suffix))
+    for path in _regular_files(_vault_dir(db_path, vault_path)):
+        add(path)
+    for path in _regular_files(_backup_dir(db_path)):
+        add(path)
     return files
 
 
-def _remove_plaintext_remnants(db_path: Path) -> None:
+def _checkpoint_wal(db_path: Path) -> None:
+    """Fold committed WAL pages into the database before it is encrypted."""
+    if not db_path.is_file():
+        return
+    try:
+        with open(db_path, "rb") as fh:
+            header = fh.read(16)
+    except OSError:
+        return
+    # Only a real SQLite file may be opened by sqlite3: connecting to a
+    # non-database file (a fixture or a corrupt store) can touch its -wal.
+    if header != b"SQLite format 3\x00":
+        return
+    conn = None
+    try:
+        conn = sqlite3.connect(str(db_path))
+        conn.execute("PRAGMA wal_checkpoint(TRUNCATE)").fetchall()
+    except sqlite3.Error:
+        pass
+    finally:
+        if conn is not None:
+            conn.close()
+
+
+def _remove_plaintext_remnants(db_path: Path, vault_path: "Path | None" = None) -> None:
     """Drop plaintext left beside a ciphertext by an interrupted encrypt run.
 
     A completed marker means the ``.enc`` file is authoritative; a plaintext
     counterpart can only be a remnant of the crash window between writing the
     marker and unlinking the originals.
     """
-    for enc_path in _ciphertext_files(db_path):
+    for enc_path in _ciphertext_files(db_path, vault_path):
         with contextlib.suppress(FileNotFoundError):
             enc_path.with_suffix("").unlink()
 
@@ -200,35 +274,71 @@ def decrypt_file(enc_path: Path, fernet: "Fernet") -> Path:
     return original_path
 
 
-def encrypt_db(db_path: Path, passphrase: str) -> dict:
+def encrypt_db(
+    db_path: Path,
+    passphrase: str,
+    vault_path: "Path | None" = None,
+    index_db: "Path | None" = None,
+) -> dict:
     """
-    Encrypt the memory DB and all vault .md files.
+    Encrypt the store directory at rest.
+
+    Covers the memory DB (after checkpointing its WAL), the configured vault
+    (all files), and every file under ``backups/``. The derived ``index.db``
+    (plus its ``-wal``/``-shm``) is deleted after the marker lands; it is
+    rebuilt by ``entropicmem index refresh``.
 
     All ciphertexts are staged first; the originals are only unlinked after
     the salt and marker are durable. A failure before that point leaves the
     directory exactly as it was.
 
-    Returns {"encrypted_files": int, "salt": hex}.
+    Returns a summary dict including ``encrypted_files``, ``salt`` and the
+    coverage counts.
     Raises RuntimeError if cryptography is unavailable.
     """
     if not CRYPTO_AVAILABLE:
         raise RuntimeError("cryptography package not installed. Run: pip install entropicmem[security]")
 
+    vault_dir = _vault_dir(db_path, vault_path)
+    backups_dir = _backup_dir(db_path)
+    index_file = Path(index_db) if index_db is not None else db_path.parent / "index.db"
+
     if is_encrypted(db_path):
-        _remove_plaintext_remnants(db_path)
-        return {"encrypted_files": 0, "message": "Already encrypted"}
+        _remove_plaintext_remnants(db_path, vault_dir)
+        return {
+            "encrypted_files": 0,
+            "message": "Already encrypted",
+            "vault_files": 0,
+            "backup_files": 0,
+            "index_removed": False,
+            "vault_path": str(vault_dir),
+        }
+
+    # A live WAL can hold committed pages not yet in memory.db; fold it in so
+    # the single ciphertext carries the complete database.
+    _checkpoint_wal(db_path)
 
     salt = os.urandom(16)
     fernet = _get_fernet(passphrase, salt)
-    sources = _plaintext_files(db_path)
+    sources = _plaintext_files(db_path, vault_dir)
+    vault_prefix = str(vault_dir.resolve()) if vault_dir.exists() else str(vault_dir)
+    backups_prefix = str(backups_dir.resolve()) if backups_dir.exists() else str(backups_dir)
+
+    def _under(source: Path, root: str) -> bool:
+        try:
+            return str(source.resolve()).startswith(root.rstrip(os.sep) + os.sep)
+        except OSError:
+            return False
+
+    vault_count = sum(1 for s in sources if _under(s, vault_prefix))
+    backup_count = sum(1 for s in sources if _under(s, backups_prefix))
 
     staging = _staging_dir(db_path)
     try:
         staged = []
-        for source in sources:
-            destination = source.with_suffix(source.suffix + ".enc")
-            relative = source.relative_to(db_path.parent)
-            staged_path = staging / relative.with_suffix(relative.suffix + ".enc")
+        for i, source in enumerate(sources):
+            destination = _encrypted_path(source)
+            staged_path = staging / f"file-{i:05d}.enc"
             _write_private_bytes(staged_path, fernet.encrypt(source.read_bytes()))
             staged.append((staged_path, destination))
 
@@ -253,20 +363,48 @@ def encrypt_db(db_path: Path, passphrase: str) -> dict:
         for source in sources:
             with contextlib.suppress(FileNotFoundError):
                 source.unlink()
+        # index.db is derived from the vault; leaving it would retain note
+        # bodies (and its WAL could retain recent ones) in plaintext.
+        index_removed = False
+        for target in (
+            index_file,
+            index_file.parent / (index_file.name + "-wal"),
+            index_file.parent / (index_file.name + "-shm"),
+        ):
+            if target.exists():
+                with contextlib.suppress(FileNotFoundError, OSError):
+                    target.unlink()
+                    index_removed = True
     finally:
         shutil.rmtree(staging, ignore_errors=True)
 
-    return {"encrypted_files": len(sources), "salt": salt.hex()}
+    return {
+        "encrypted_files": len(sources),
+        "salt": salt.hex(),
+        "vault_files": vault_count,
+        "backup_files": backup_count,
+        "index_removed": index_removed,
+        "vault_path": str(vault_dir),
+        "backup_dir": str(backups_dir),
+    }
 
 
-def decrypt_db(db_path: Path, passphrase: str) -> dict:
+def decrypt_db(
+    db_path: Path,
+    passphrase: str,
+    vault_path: "Path | None" = None,
+) -> dict:
     """
-    Decrypt the memory DB and all vault .md.enc files.
+    Decrypt the memory DB, vault and backups.
 
     The passphrase is validated against the stored test vector BEFORE any file
     is touched, and every plaintext is staged before any is moved into place,
     so a wrong passphrase or a corrupt member is a complete no-op — never a
     half-decrypted directory with the marker still in place.
+
+    If a plaintext ``memory.db`` already exists beside the ciphertext (for
+    example a write that slipped through while locked), decryption stops
+    rather than overwriting it.
 
     Returns {"decrypted_files": int}.
     Raises ValueError if passphrase is wrong.
@@ -277,6 +415,13 @@ def decrypt_db(db_path: Path, passphrase: str) -> dict:
     if not is_encrypted(db_path):
         return {"decrypted_files": 0, "message": "Not encrypted"}
 
+    if db_path.exists():
+        raise RuntimeError(
+            f"a plaintext database already exists at {db_path}; refusing to overwrite it — "
+            "move it aside and retry 'entropicmem security disable'"
+        )
+
+    vault_dir = _vault_dir(db_path, vault_path)
     salt_path = db_path.parent / SALT_FILE
     if not salt_path.exists():
         raise RuntimeError("Salt file missing — cannot decrypt")
@@ -286,16 +431,15 @@ def decrypt_db(db_path: Path, passphrase: str) -> dict:
 
     # Validate the passphrase against the known test vector BEFORE mutating
     # anything; only then decrypt all files.
-    _validate_passphrase(fernet, db_path)
-    ciphertexts = _ciphertext_files(db_path)
+    _validate_passphrase(fernet, db_path, vault_dir)
+    ciphertexts = _ciphertext_files(db_path, vault_dir)
 
     staging = _staging_dir(db_path)
     try:
         staged = []
-        for enc_path in ciphertexts:
+        for i, enc_path in enumerate(ciphertexts):
             target = enc_path.with_suffix("")
-            relative = target.relative_to(db_path.parent)
-            staged_path = staging / relative
+            staged_path = staging / f"plain-{i:05d}"
             try:
                 plaintext = fernet.decrypt(enc_path.read_bytes())
             except InvalidToken:

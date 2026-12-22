@@ -1,12 +1,14 @@
 # EntropicMem and the Hermes Marketplace
 
 How the GitHub repo and the Hermes plugin catalog are managed: what the entry is,
-what is owner-gated, and how a release actually reaches users.
+what needs owner approval, and how a release actually reaches users.
 
 **Read this after** [`AGENTS.md`](../AGENTS.md) (the never/always rules live there
 and are not repeated here) and [`MASTER_TODO.md`](../MASTER_TODO.md) (current
-state). The release procedure below is **owner-gated end to end** — agents prepare,
-the owner approves.
+state). The release procedure below is **owner-approved**: the agent does the
+safe routine GitHub work (branches, commits, pushes, PRs, CI), prepares the
+release/catalog steps and asks the owner to approve, deny or edit each
+irreversible decision.
 
 > "Marketplace" means the **Hermes plugin catalog**:
 > `plugin-catalog/entropicmem.yaml` in `NousResearch/hermes-agent`. That YAML is
@@ -24,11 +26,16 @@ the owner approves.
 
 **Branch model on this repo:**
 
-- **`main`** — the 3.0 development line (`3.0.0.dev0`). All development happens
-  here. Protected: no force-push, no deletion.
-- **`release/2.8.x`** — the released line, tip `7e02412` = **v2.8.1**, protected.
-  This is what the Marketplace pins and what users install. Frozen.
-- The remote carries **only** those two branches. Merged branches are deleted.
+- **`main`** — the 3.0 development line (3.0.x; `em/__init__.py` is the
+  single source for the current version). All development happens here.
+  Protected: no force-push, no deletion.
+- **`release/3.0.x`** — the current released line, protected. It carries the
+  published 3.0 tags (newest in `CHANGELOG.md`); the Hermes catalog currently
+  pins **3.0.4** (live check in §4).
+- **`release/2.8.x`** — the previous released line, tip `7e02412` = **v2.8.1**,
+  protected and frozen. Kept for its existing pins and history.
+- The remote carries `main`, `release/3.0.x`, `release/2.8.x` (plus any active
+  feature branches). Merged branches are deleted.
 - The republish baseline `35a02f4` must stay an ancestor of `main` forever.
 - **Dead SHAs — never push them anywhere public:** `e47e956`, `0e5e39c`, `93ef951`,
   `6b62a21`, `f15fe12`, `9a2c1df`, `437c89b`.
@@ -78,8 +85,10 @@ the owner approves.
 
 ## 3. How a release reaches the Marketplace
 
-**Owner-gated end to end.** Order of operations matters: the tag exists *before*
-the pin moves, so a force-push can never drop the pinned commit.
+**Owner-approved.** The agent prepares and verifies the steps, then asks the
+owner to approve, deny or edit the release decision. Order of operations
+matters: the tag exists *before* the pin moves, so a force-push can never drop
+the pinned commit.
 
 1. Create/branch the release line from the intended commit; push it.
 2. Run the full gate battery ([`AGENTS.md`](../AGENTS.md), and `MASTER_TODO.md`'s
@@ -132,11 +141,13 @@ Do not assume the entry matches this doc — check it:
   -H "Accept: application/vnd.github.raw"
 ```
 
-**Last verified 2026-10-07:** entry `entropicmem`, **version 2.8.1, pinned at
-`7e02412366408234629e759a575edc31eb138721`**, subdir `plugins/entropicmem`,
-maintainer `Ufonik88`, tier `community`, `requires_hermes: ">=0.21"`, and
-capabilities matching `plugin.yaml` exactly (7 `provides_tools`, 5
-`provides_hooks`). That SHA is the `v2.8.1` tag commit on `release/2.8.x`.
+**Last verified 2026-12-22:** entry `entropicmem`, **version 3.0.4, pinned at
+`f406ef42db4683dee172bc4a2da7cc01637eb098`**, subdir `plugins/entropicmem`,
+maintainer `Ufonik88`, tier `community`, `requires_hermes: ">=0.21.6"`, and
+capabilities matching `plugin.yaml` exactly (9 `provides_tools`, 6
+`provides_hooks`). That SHA is the `v3.0.4` tag commit on `release/3.0.x`; a
+newer published release exists in the repo (see `CHANGELOG.md`) but the
+catalog has not re-pinned to it yet.
 
 ---
 

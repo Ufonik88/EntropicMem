@@ -14,7 +14,7 @@ run, and the two lists must agree.
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Iterable, Optional
+from typing import Any, Iterable, Optional
 
 from .worker import HandlerRegistry
 
@@ -25,6 +25,7 @@ KNOWN_JOB_TYPES = (
     "embed",
     "embed_backfill",
     "prune",
+    "maintenance",
     "project_vault",
     "reindex_vault",
     "retract_turns",
@@ -34,15 +35,42 @@ KNOWN_JOB_TYPES = (
 )
 
 
+def _embedding_service_kwargs(embeddings: Any) -> dict:
+    """Translate the typed ``embeddings`` config into ``EmbeddingService`` args.
+
+    Missing or disabled config selects the ``none`` backend: a worker never
+    embeds (and never downloads a model or calls a remote endpoint) without
+    consent. When enabled, the configured backend and model are passed through
+    so the stored vectors carry the same model name queries use.
+    """
+    if embeddings is None:
+        return {"preference": "none"}
+    if isinstance(embeddings, dict):
+        enabled = bool(embeddings.get("enabled", False))
+        backend = embeddings.get("backend") or "auto"
+        model = embeddings.get("model") or None
+    else:
+        enabled = bool(getattr(embeddings, "enabled", False))
+        backend = getattr(embeddings, "backend", "auto") or "auto"
+        model = getattr(embeddings, "model", None) or None
+    if not enabled:
+        return {"preference": "none"}
+    return {"preference": backend, "model": model}
+
+
 def build_registry(
-    db_path: "str | Path", *, types: Optional[Iterable[str]] = None
+    db_path: "str | Path",
+    *,
+    types: Optional[Iterable[str]] = None,
+    embeddings: Any = None,
 ) -> HandlerRegistry:
     """A ``HandlerRegistry`` for *db_path*, restricted to *types* when given.
 
     Selecting ``embed`` or ``embed_backfill`` builds one ``EmbeddingService``
     for the pair. Construction is configuration-reading only — the backend
     warms lazily inside the handler, so a request thread never pays for it
-    (§4.1: the model load belongs to the worker thread).
+    (§4.1: the model load belongs to the worker thread). Without enabled
+    embedding config the service is the no-op ``none`` backend.
     """
     selected = list(types) if types is not None else list(KNOWN_JOB_TYPES)
     registry = HandlerRegistry()
@@ -76,6 +104,10 @@ def build_registry(
         from ..embeddings.prune import make_prune_handler
 
         registry.register("prune", make_prune_handler(db_path))
+    if "maintenance" in selected:
+        from .maintenance import make_maintenance_handler
+
+        registry.register("maintenance", make_maintenance_handler(db_path))
     if "project_vault" in selected:
         from ..vault.schedule import make_project_vault_handler
 
@@ -93,7 +125,9 @@ def build_registry(
         from ..embeddings.jobs import make_embed_backfill_handler, make_embed_handler
         from ..embeddings.service import EmbeddingService
 
-        service = EmbeddingService(str(db_path))
+        service = EmbeddingService(
+            str(db_path), **_embedding_service_kwargs(embeddings)
+        )
         if "embed" in selected:
             registry.register("embed", make_embed_handler(service))
         if "embed_backfill" in selected:

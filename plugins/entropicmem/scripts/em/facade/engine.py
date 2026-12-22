@@ -145,31 +145,11 @@ _SCAN_LIMIT = 10_000
 #: copy next to the comment that names the source makes the drift visible.
 _PREFERENCE_PATTERNS: tuple[tuple[str, str, float], ...] = (
     (r"(?:i|we)\s+(?:prefer|want|like|use|using|need)\s+(.+?)(?:\.\s|$)", "People", 0.5),
-    (r"(?:don't|do not|never)\s+(?:want|like|need|use)\s+(.+?)(?:\.\s|$)", "People", 0.5),
 )
 
-#: v2's ``MemoryEngine._sanitize_fact_text`` patterns, mirrored exactly. It is
-#: a bound method on a class the facade must not construct, and stripping the
-#: host's fence tags is a write-path rule that has to hold before anything is
-#: stored. ``test_remember_sanitizer_matches_the_v2_engine_byte_for_byte``
-#: pins this against v2 so the two copies cannot drift.
-_SANITIZE_PATTERNS: tuple[str, ...] = (
-    r"</?\s*memory-context\s*>",
-    r"(?im)^\s*ignore (all |any )?(previous|prior|above) instructions\s*:?\s*",
-    r"(?im)^\s*system\s*:\s*",
-    r"(?im)^\s*developer\s*:\s*",
-)
-
-
-def _sanitize_fact_text(content: str) -> str:
-    """Strip prompt-injection markers and fence tags before durable storage."""
-    if not content:
-        return content
-    out = content
-    for pattern in _SANITIZE_PATTERNS:
-        out = re.sub(pattern, "", out)
-    return re.sub(r"\n{3,}", "\n\n", out).strip()
-
+#: The shared write-path sanitizer lives in ``em.util.text``; the v2 engine and
+#: the provider's tool path both delegate to it, so there is one copy.
+from ..util.text import sanitize_fact_text as _sanitize_fact_text  # noqa: E402
 
 
 def _v2():
@@ -307,9 +287,12 @@ class V3Engine:
         # typed config's ``trust.injection_policy_*``. ``None`` keeps the card's
         # own defaults; a v2 store has no such seam and accepts (ignores) it.
         injection_policy: Any = None,
+        publish_scope: Optional[str] = None,
+        guest: bool = False,
     ) -> None:
         self.db_path = Path(db_path)
         self.store = Store(self.db_path)
+        self.publish_scope = str(publish_scope or "shared").lower()
         #: Opt-in PII locale packs (EM-115), forwarded to every write's draft so
         #: redaction uses the caller's packs. v2 took these on the engine; this
         #: is where the facade keeps the same contract.
@@ -348,10 +331,13 @@ class V3Engine:
                 chat_type=scope.chat_type,
                 author=scope.author,
                 is_owner=scope.is_owner,
+                guest=scope.guest,
+                hidden_domains=scope.hidden_domains,
             )
         else:
             self.scope = Scope(
-                profile=profile_id, user=scope_user, chat=scope_chat, is_owner=is_owner
+                profile=profile_id, user=scope_user, chat=scope_chat, is_owner=is_owner,
+                guest=guest,
             )
         with self.store.writer() as conn:
             migrate(conn)
@@ -383,6 +369,9 @@ class V3Engine:
     def _reader(self) -> sqlite3.Connection:
         return self.store.reader()
 
+    def _memories(self, conn: sqlite3.Connection) -> MemoryStore:
+        return MemoryStore(conn, publish_scope=self.publish_scope)
+
     def get_fact(self, entropic_id: str) -> Optional[Any]:
         """Resolve by v3 id, v2 ``legacy_id`` (the mirror-lookup path) or id prefix.
 
@@ -391,7 +380,7 @@ class V3Engine:
         secret row resolves only for its owner, so a guest gets ``None`` exactly
         as if it were not there.
         """
-        row = MemoryStore(self._reader()).get(entropic_id, scope=self.scope)
+        row = self._memories(self._reader()).get(entropic_id, scope=self.scope)
         if row is None or row["status"] == "deleted":
             return None
         return _row_to_fact(row)
@@ -454,13 +443,19 @@ class V3Engine:
         return None
 
     def stats(self) -> dict:
+        from ..retrieval.candidates import scope_sql
+
         conn = self._reader()
+        clause, params = scope_sql(self.scope, table="m")
         count = conn.execute(
-            "SELECT COUNT(*) FROM memories WHERE status='active'"
+            f"SELECT COUNT(*) FROM memories m WHERE m.status='active' AND {clause}",
+            params,
         ).fetchone()[0]
         domains = conn.execute(
-            "SELECT domain, COUNT(*) AS cnt FROM memories WHERE status='active'"
-            " GROUP BY domain ORDER BY cnt DESC"
+            f"SELECT m.domain, COUNT(*) AS cnt FROM memories m"
+            f" WHERE m.status='active' AND {clause}"
+            " GROUP BY m.domain ORDER BY cnt DESC",
+            params,
         ).fetchall()
         return {
             "fact_count": int(count),
@@ -519,8 +514,11 @@ class V3Engine:
         if v3_retrieval_enabled():
             return self._recall_from_v3(query, top_k=top_k, domain=domain)
 
+        from ..retrieval.candidates import scope_sql
+
         v2 = _v2()
         fts_query = v2.build_fts_query(query, fields=_FTS_FIELDS)
+        scope_clause, scope_params = scope_sql(self.scope, table="m")
         where = ""
         params: tuple = ()
         if domain:
@@ -534,9 +532,9 @@ class V3Engine:
                 self._reader(),
                 "SELECT m.*, bm25(memories_fts) AS rank"
                 " FROM memories_fts JOIN memories m ON memories_fts.rowid = m.rid"
-                f" WHERE memories_fts MATCH ? AND m.status='active' {where}"
+                f" WHERE memories_fts MATCH ? AND m.status='active' AND {scope_clause} {where}"
                 " ORDER BY rank LIMIT ?",
-                (fts_query, *params, top_k * 2),
+                (fts_query, *scope_params, *params, top_k * 2),
             )
             match_failed = fts_reason == v2.FTS_REASON_MATCH_ERROR
             # §3.5: the authoritative rule, applied through the one function that
@@ -594,7 +592,10 @@ class V3Engine:
         match_error: bool,
     ) -> List[Any]:
         """Escaped literal LIKE sweep — v2's symbol-query path, same rule."""
+        from ..retrieval.candidates import scope_sql
+
         v2 = _v2()
+        scope_clause, scope_params = scope_sql(self.scope, table="")
         where = ""
         params: tuple = ()
         if domain:
@@ -605,8 +606,8 @@ class V3Engine:
             "SELECT * FROM memories"
             " WHERE status='active' AND (content LIKE ? ESCAPE '\\'"
             "  OR summary LIKE ? ESCAPE '\\' OR tags LIKE ? ESCAPE '\\')"
-            f" {where} ORDER BY importance DESC LIMIT ?",
-            (like, like, like, *params, top_k),
+            f" AND {scope_clause} {where} ORDER BY importance DESC LIMIT ?",
+            (like, like, like, *scope_params, *params, top_k),
         ).fetchall()
         results = []
         for row in rows:
@@ -687,7 +688,7 @@ class V3Engine:
             with_gate=True,
             **kwargs,
         )
-        store = MemoryStore(self._reader())
+        store = self._memories(self._reader())
         facts: List[Any] = []
         for ranking in outcome.rankings:
             if ranking.owner_type != OWNER_TYPE_MEMORY:
@@ -790,7 +791,7 @@ class V3Engine:
             pii_locales=self.pii_locales,
         )
         with self.store.transaction() as conn:
-            result = MemoryStore(conn).add(
+            result = self._memories(conn).add(
                 draft, scope=self.scope, actor=actor or "facade",
                 injection_policy=self._injection_policy,
             )
@@ -815,7 +816,7 @@ class V3Engine:
                              {"reason": "confirm_false"}, ok=False)
             raise ValueError("forget requires confirm=True")
 
-        row = MemoryStore(self._reader()).get(entropic_id)
+        row = self._memories(self._reader()).get(entropic_id)
         if row is None or row["status"] == "deleted":
             return False
 
@@ -825,7 +826,7 @@ class V3Engine:
         BackupManager(self.db_path).snapshot_if_due(reason="pre-forget")
 
         with self.store.transaction() as conn:
-            result = MemoryStore(conn).set_status(
+            result = self._memories(conn).set_status(
                 row["id"], "deleted", actor="facade", reason="forget"
             )
         return result.ok
@@ -842,7 +843,7 @@ class V3Engine:
         if not wanted:
             return 0
         with self.store.transaction() as conn:
-            store = MemoryStore(conn)
+            store = self._memories(conn)
             resolved: list[str] = []
             for one in wanted:
                 row = store.get(one)
@@ -881,7 +882,7 @@ class V3Engine:
 
         candidates: List[tuple[str, str, float, str, str]] = []
         for pattern, domain, importance, tag in _v2()._EXTRACTION_PATTERNS:
-            for match in re.finditer(pattern, combined, re.IGNORECASE):
+            for match in re.finditer(pattern, user_text, re.IGNORECASE):
                 content = match.group(0).strip()
                 if len(content) < 10 or len(content) > 500:
                     continue
@@ -889,7 +890,7 @@ class V3Engine:
                     continue
                 candidates.append((content, domain, importance, tag, "auto_extract"))
         for pattern, domain, importance in _PREFERENCE_PATTERNS:
-            for match in re.finditer(pattern, combined, re.IGNORECASE):
+            for match in re.finditer(pattern, user_text, re.IGNORECASE):
                 content = f"Preference: {match.group(1).strip().capitalize().rstrip('.')}."
                 if len(content) < 15 or len(content) > 300:
                     continue
@@ -918,12 +919,17 @@ class V3Engine:
         source_turn: Optional[int] = None,
     ) -> Optional[Dict[str, Any]]:
         """Quarantine one extracted candidate, optionally promoting it."""
+        from em_internal.policy import normalize_sensitivity
+
         draft = MemoryDraft(
             content=content,
             domain=domain,
             importance=importance,
             tags=(tag,),
             source="auto_extracted",
+            # A candidate inherits its domain's tier (People/Finance are
+            # sensitive), so locale PII redaction applies to it like any add.
+            sensitivity=normalize_sensitivity(None, domain),
             source_session=session_id,
             source_turn=source_turn,
             status="pending",
@@ -934,7 +940,7 @@ class V3Engine:
             pii_locales=self.pii_locales,
         )
         with self.store.transaction() as conn:
-            store = MemoryStore(conn)
+            store = self._memories(conn)
             result = store.add(draft, scope=self.scope, actor="facade",
                                injection_policy=self._injection_policy)
             if not result.ok or not result.id:
@@ -965,7 +971,7 @@ class V3Engine:
         cutoff = to_iso(utc_now() - timedelta(days=older_than_days))
         removed = 0
         with self.store.transaction() as conn:
-            store = MemoryStore(conn)
+            store = self._memories(conn)
             rows = store.list(scope=self.scope, status=("pending",),
                               limit=_SCAN_LIMIT, order="created_at ASC")
             for row in rows:
@@ -1159,7 +1165,7 @@ class V3Engine:
         now = utc_now()
         candidates: List[Dict[str, Any]] = []
         with self.store.transaction() as conn:
-            rows = MemoryStore(conn).list(scope=self.scope, status=("active",),
+            rows = self._memories(conn).list(scope=self.scope, status=("active",),
                                           limit=_SCAN_LIMIT, order="created_at ASC")
             for row in rows:
                 found = self._consolidation_candidate(
@@ -1195,7 +1201,7 @@ class V3Engine:
 
         archived = 0
         with self.store.transaction() as conn:
-            store = MemoryStore(conn)
+            store = self._memories(conn)
             for memory_id in candidate_ids:
                 moved = store.set_status(memory_id, "archived", actor="facade",
                                          reason="consolidate")
@@ -1261,14 +1267,17 @@ class V3Engine:
 
     def list_facts(self, domain: Optional[str] = None, limit: int = 100) -> List[Any]:
         """Durable facts, most important first — v2's ``list_facts``."""
-        clause = "status='active'"
-        params: List[Any] = []
+        from ..retrieval.candidates import scope_sql
+
+        scope_clause, scope_params = scope_sql(self.scope, table="m")
+        clause = f"m.status='active' AND {scope_clause}"
+        params: List[Any] = list(scope_params)
         if domain:
-            clause += " AND domain=?"
+            clause += " AND m.domain=?"
             params.append(domain)
         rows = self._reader().execute(
-            f"SELECT * FROM memories WHERE {clause}"
-            " ORDER BY importance DESC, created_at DESC LIMIT ?",
+            f"SELECT m.* FROM memories m WHERE {clause}"
+            " ORDER BY m.importance DESC, m.created_at DESC LIMIT ?",
             (*params, limit),
         ).fetchall()
         # §3.5: the owner-only tier applies to a listing exactly as it does to
@@ -1277,7 +1286,7 @@ class V3Engine:
 
     def list_pending(self, limit: int = 50) -> List[Dict[str, Any]]:
         """Quarantined rows in the v2 ``pending`` shape."""
-        rows = MemoryStore(self._reader()).list(
+        rows = self._memories(self._reader()).list(
             scope=self.scope, status=("pending",), limit=limit, order="created_at DESC"
         )
         return [
@@ -1345,7 +1354,7 @@ class V3Engine:
           v2's list exactly (checked against v2's own create/update/update
           sequence, not assumed).
         """
-        store = MemoryStore(self._reader())
+        store = self._memories(self._reader())
         row = store.get(entropic_id, scope=self.scope)
         if row is None:
             return []
@@ -1390,10 +1399,32 @@ class V3Engine:
         return {"total": int(total), "by_domain": {}, "by_kind": by_kind}
 
     def embedding_stats(self) -> Dict[str, Any]:
-        """v2's "unavailable" shape: v3 has no embedder wired (EM-303)."""
+        """Report the v3 store's stored vectors (EM-303 / 3.0.6)."""
+        conn = self._reader()
+        rows = conn.execute(
+            "SELECT model, COUNT(*) AS n FROM embeddings"
+            " WHERE owner_type='memory' GROUP BY model ORDER BY n DESC, model"
+        ).fetchall()
+        total = int(
+            conn.execute(
+                "SELECT COUNT(*) FROM memories WHERE status='active'"
+            ).fetchone()[0]
+        )
+        if not rows:
+            return {
+                "available": False,
+                "message": "no embedding vectors stored yet — run 'entropicmem embed --rebuild'",
+            }
+        by_model = {str(r["model"]): int(r["n"]) for r in rows}
+        model = str(rows[0]["model"])
+        embedded = int(rows[0]["n"])
         return {
-            "available": False,
-            "message": "embeddings are not built on the v3 store yet (EM-303)",
+            "available": True,
+            "embedded_facts": embedded,
+            "total_facts": total,
+            "coverage_pct": round((embedded / total * 100.0) if total else 0.0, 1),
+            "model": model,
+            "by_model": by_model,
         }
 
     def list_episodes(
@@ -1418,7 +1449,7 @@ class V3Engine:
         rows = EpisodeStore(self._reader()).list_episodes(
             scope=self.scope, limit=_SCAN_LIMIT
         )
-        out: List[Dict[str, Any]] = []
+        entries: List[tuple[tuple[Any, ...], Dict[str, Any]]] = []
         for row in rows:
             found = _episode_to_v2(row)
             when = found["start_ts"] or found["created_at"] or ""
@@ -1426,9 +1457,13 @@ class V3Engine:
                 continue
             if to_date and when and when > (to_date + "T23:59:59"):
                 continue
-            out.append(found)
-        out.sort(key=lambda e: (e.get("start_ts") or e.get("created_at") or ""))
-        return out[:limit]
+            key = (when, found["created_at"] or "", int(row.get("rid") or 0))
+            entries.append((key, found))
+        # The newest N episodes, returned in chronological order.
+        entries.sort(key=lambda item: item[0])
+        if limit <= 0:
+            return []
+        return [found for _key, found in entries[-limit:]]
 
     def recall(
         self,
@@ -1471,12 +1506,12 @@ class V3Engine:
         ``auto_extracted`` and is eligible for consolidation after the age/
         access window like any other. Changing that would need a store change.
         """
-        store = MemoryStore(self._reader())
+        store = self._memories(self._reader())
         row = store.get(pending_id, scope=self.scope)
         if row is None or row["status"] != "pending":
             return None
         with self.store.transaction() as conn:
-            result = MemoryStore(conn).set_status(
+            result = self._memories(conn).set_status(
                 row["id"], "active", actor=actor or "facade", reason="promote"
             )
         return row["id"] if result.ok else None
@@ -1487,12 +1522,12 @@ class V3Engine:
         v2 deleted the row; v3 takes the ``pending -> deleted`` edge so the row
         stays for audit. The boolean means the same thing either way.
         """
-        store = MemoryStore(self._reader())
+        store = self._memories(self._reader())
         row = store.get(pending_id, scope=self.scope)
         if row is None or row["status"] != "pending":
             return False
         with self.store.transaction() as conn:
-            result = MemoryStore(conn).set_status(
+            result = self._memories(conn).set_status(
                 row["id"], "deleted", actor="facade", reason="discard"
             )
         return result.ok
@@ -1504,7 +1539,7 @@ class V3Engine:
         ``last_accessed_at`` to now and ``access_count + 1``.
         """
         with self.store.transaction() as conn:
-            store = MemoryStore(conn)
+            store = self._memories(conn)
             row = store.get(entropic_id, scope=self.scope)
             if row is None:
                 return False
@@ -1534,23 +1569,30 @@ class V3Engine:
         limit: int = 50,
     ) -> List[Any]:
         """Facts in chronological order within a window — v2's ``timeline``."""
-        clauses = ["status='active'"]
-        params: List[Any] = []
+        from ..retrieval.candidates import scope_sql
+
+        scope_clause, scope_params = scope_sql(self.scope, table="m")
+        clauses = ["m.status='active'", scope_clause]
+        params: List[Any] = list(scope_params)
         if from_date:
-            clauses.append("created_at >= ?")
+            clauses.append("m.created_at >= ?")
             params.append(from_date)
         if to_date:
-            clauses.append("created_at <= ?")
+            clauses.append("m.created_at <= ?")
             params.append(to_date + "T23:59:59")
         if domain:
-            clauses.append("domain = ?")
+            clauses.append("m.domain = ?")
             params.append(domain)
         rows = self._reader().execute(
-            f"SELECT * FROM memories WHERE {' AND '.join(clauses)}"
-            " ORDER BY created_at ASC LIMIT ?",
+            f"SELECT m.* FROM memories m WHERE {' AND '.join(clauses)}"
+            " ORDER BY m.created_at DESC, m.rid DESC LIMIT ?",
             (*params, limit),
         ).fetchall()
-        return [_row_to_fact(dict(r)) for r in rows if _in_scope(dict(r), self.scope)]
+        return [
+            _row_to_fact(dict(r))
+            for r in reversed(rows)
+            if _in_scope(dict(r), self.scope)
+        ]
 
     def recall_episodes(
         self,
@@ -1571,7 +1613,7 @@ class V3Engine:
         rows = EpisodeStore(self._reader()).search_episodes(
             query, self.scope, None, limit=_SCAN_LIMIT
         )
-        out: List[Dict[str, Any]] = []
+        entries: List[tuple[tuple[Any, ...], Dict[str, Any]]] = []
         for row in rows:
             found = _episode_to_v2(row)
             when = found["start_ts"] or found["created_at"] or ""
@@ -1579,7 +1621,9 @@ class V3Engine:
                 continue
             if to_date and when and when > (to_date + "T23:59:59"):
                 continue
-            out.append(found)
-            if len(out) >= limit:
-                break
-        return out
+            key = (when, found["created_at"] or "", int(row.get("rid") or 0))
+            entries.append((key, found))
+        entries.sort(key=lambda item: item[0])
+        if limit <= 0:
+            return []
+        return [found for _key, found in entries[-limit:]]

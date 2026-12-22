@@ -197,6 +197,11 @@ def scope_sql(scope: Scope, *, table: str = "m", owner_only: bool = True) -> Tup
         clause += f" AND ({prefix}scope_chat = ? OR {prefix}scope_chat = '')"
         params.append(scope.chat)
 
+    if scope.hidden_domains and table != "e":
+        marks = ", ".join("?" for _ in scope.hidden_domains)
+        clause += f" AND {prefix}domain NOT IN ({marks})"
+        params.extend(scope.hidden_domains)
+
     if owner_only and not may_read_owner_only(scope):
         # Exclude every owner-only row: the tiers, and the profile-wide row
         # stamped `visibility='user'`. The tier names come from the same tuple

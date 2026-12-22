@@ -222,6 +222,7 @@ class JobWorker:
         *,
         poll_seconds: float = 5.0,
         gate: threading.Event | None = None,
+        on_tick: Callable[[], None] | None = None,
     ) -> int:
         """Loop until ``stop`` is set. Returns the number of jobs run.
 
@@ -231,12 +232,19 @@ class JobWorker:
         raises it while a prefetch is in flight (EM-410), so background work
         never competes with a live turn's retrieval. The gate is re-read before
         every claim, so a job already running is never interrupted.
+        ``on_tick`` (optional) is called once per loop so a long-lived worker
+        can re-check periodic work such as the daily maintenance enqueue.
         """
         count = 0
         while not stop.is_set():
             if gate is not None and gate.is_set():
                 stop.wait(_GATE_POLL_SECONDS)
                 continue
+            if on_tick is not None:
+                try:
+                    on_tick()
+                except Exception as exc:  # pragma: no cover - tick must not kill the worker
+                    log.warning("worker on_tick failed: %s", type(exc).__name__)
             outcome = self.run_once()
             if outcome is not None:
                 count += 1

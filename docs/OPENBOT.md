@@ -2,7 +2,9 @@
 
 EntropicMem runs as a **local MCP server** inside OpenBot. The server speaks the
 MCP stdio transport, reuses the same nine tools as the Hermes provider, and
-stores everything under a directory you choose. It adds no network call.
+stores everything under a directory you choose. It adds no network call by
+default; optional Sentry error reporting is off unless `SENTRY_DSN` is set (see
+[SETUP.md §7](../SETUP.md#7-error-reporting-optional)).
 
 This page covers three things:
 
@@ -17,11 +19,11 @@ This page covers three things:
 The MCP entry point is the `entropicmem-mcp` console script:
 
 ```bash
-pipx install https://github.com/Ufonik88/EntropicMem/releases/download/v3.0.5/entropicmem-3.0.5-py3-none-any.whl
+pipx install https://github.com/Ufonik88/EntropicMem/releases/download/v3.0.6/entropicmem-3.0.6-py3-none-any.whl
 # or, with git on the machine:
-pipx install "git+https://github.com/Ufonik88/EntropicMem@v3.0.5"
+pipx install "git+https://github.com/Ufonik88/EntropicMem@v3.0.6"
 # or, in a project venv:
-python3 -m pip install https://github.com/Ufonik88/EntropicMem/releases/download/v3.0.5/entropicmem-3.0.5-py3-none-any.whl
+python3 -m pip install https://github.com/Ufonik88/EntropicMem/releases/download/v3.0.6/entropicmem-3.0.6-py3-none-any.whl
 ```
 
 The wheel is attached to the release by `.github/workflows/release.yml`; the
@@ -56,6 +58,11 @@ In OpenBot: **Settings → MCP servers → Connect to a custom MCP**.
 The server writes nothing to stdout except protocol messages; logs go to
 stderr. If the command is not found, the install step above was not on the
 `PATH` OpenBot uses — use the absolute path.
+
+Optional Sentry error reporting is the one network exception: it is off unless
+`SENTRY_DSN` is set, and sends only exception type/message/stack, the MCP
+method, release and environment — never tool arguments or results. See
+[SETUP.md §7](../SETUP.md#7-error-reporting-optional).
 
 ### Protocol and transport
 

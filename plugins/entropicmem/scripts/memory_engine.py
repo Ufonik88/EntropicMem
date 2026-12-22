@@ -509,6 +509,10 @@ class MemoryEngine:
     def __init__(self, db_path: Path, profile_id: Optional[str] = None, publish_scope: Optional[str] = None, hermes_home: Optional[Path] = None, pii_locales: Optional[list] = None):
         self.pii_locales = list(pii_locales or [])
         self.db_path = Path(db_path).resolve()
+        if (self.db_path.parent / ".encrypted").exists():
+            raise RuntimeError(
+                "memory store is encrypted — run 'entropicmem security disable' to decrypt it first"
+            )
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
         self._profile_id = profile_id
         self._hermes_home = Path(hermes_home).expanduser() if hermes_home else None
@@ -547,13 +551,24 @@ class MemoryEngine:
         self._lock_depth = 1
 
     def _release_write_lock(self) -> None:
-        """Release file lock after write operations (outermost call wins)."""
+        """Release file lock after write operations (outermost call wins).
+
+        Any transaction still open when the outermost operation ends is rolled
+        back: successful paths commit explicitly, so an open transaction at
+        release means the operation failed partway through. Rolling it back
+        here prevents the next statement (for example an audit call) from
+        committing a half-written fact.
+        """
         if self._lock_depth == 0:
             return
         self._lock_depth -= 1
         if self._lock_depth == 0 and self._write_locked:
-            self._lock.release()
-            self._write_locked = False
+            try:
+                if self.db.in_transaction:
+                    self.db.rollback()
+            finally:
+                self._lock.release()
+                self._write_locked = False
 
     # ── P1 multi-profile provenance (2026-08-18) ────────────────────────────
 
@@ -620,6 +635,42 @@ class MemoryEngine:
             "INSERT INTO sync_outbox (fact_id, op, version, written_at, fact_timestamp, payload, emitted) "
             "VALUES (?, ?, ?, ?, ?, ?, 0)",
             (fact_id, op, version, written_at, fact_timestamp, payload),
+        )
+
+    def _enqueue_delete_for_fact(self, fact_id: str, before) -> None:
+        """Queue a content-free tombstone and drop unsent rows for *fact_id*.
+
+        A fact that was never published must not later send its text to the
+        shared store: its unemitted outbox rows are removed here, and the
+        delete event carries only metadata (never ``content``).
+        """
+        self.db.execute(
+            "DELETE FROM sync_outbox WHERE fact_id = ? AND emitted = 0", (fact_id,)
+        )
+        if not before:
+            return
+        payload = {
+            "title": "",
+            "source": "deleted",
+            "importance": before["importance"],
+            "domain": before["domain"],
+            "tags": before["tags"] or "",
+            "sensitivity": before["sensitivity"] or "internal",
+            "profile_id": self.profile_id(),
+            "deleted": True,
+        }
+        self._enqueue_outbox(
+            fact_id=fact_id,
+            op="delete",
+            # Tombstone uses a NEW version: the shared log's
+            # UNIQUE(origin_store, fact_id, version) index already holds an
+            # event at the current version, so a delete at that same version
+            # would be ignored and the tombstone never propagate.
+            version=int(before["version"] or 1) + 1,
+            written_at=datetime.now(timezone.utc).isoformat(),
+            fact_timestamp=before["fact_timestamp"] or "",
+            payload=json.dumps(payload),
+            sensitivity=before["sensitivity"],
         )
 
     def _has_embeddings_table(self) -> bool:
@@ -793,21 +844,9 @@ class MemoryEngine:
     @staticmethod
     def _sanitize_fact_text(content: str) -> str:
         """Strip prompt-injection markers and fence tags before durable storage."""
-        if not content:
-            return content
-        # Remove memory-context fence tags and common instruction hijacks
-        patterns = [
-            r"</?\s*memory-context\s*>",
-            r"(?im)^\s*ignore (all |any )?(previous|prior|above) instructions\s*:?\s*",
-            r"(?im)^\s*system\s*:\s*",
-            r"(?im)^\s*developer\s*:\s*",
-        ]
-        out = content
-        for pat in patterns:
-            out = re.sub(pat, "", out)
-        # Collapse excessive whitespace from stripping
-        out = re.sub(r"\n{3,}", "\n\n", out).strip()
-        return out
+        from em.util.text import sanitize_fact_text
+
+        return sanitize_fact_text(content)
 
 
     def audit(
@@ -819,15 +858,21 @@ class MemoryEngine:
         fact_id: str = "",
         detail: str = "",
         ok: bool = True,
+        commit: bool = True,
     ) -> None:
-        """Append-only audit event (best-effort). Actor defaults to the owning profile slug."""
+        """Append-only audit event (best-effort). Actor defaults to the owning profile slug.
+
+        ``commit=False`` keeps the audit row inside the caller's transaction so
+        a later failure rolls it back with the write it describes.
+        """
         try:
             self.db.execute(
                 """INSERT INTO audit_log (action, actor, session_id, fact_id, detail, ok)
                    VALUES (?, ?, ?, ?, ?, ?)""",
                 (action, actor or self.profile_id(), session_id, fact_id, detail[:2000], 1 if ok else 0),
             )
-            self.db.commit()
+            if commit:
+                self.db.commit()
         except (sqlite3.Error, OSError) as exc:
             logger.warning("audit write failed for action=%s: %s", action, exc)
 
@@ -925,7 +970,12 @@ class MemoryEngine:
         count. Runs on demand (CLI `pending prune --older-than 30d`) and
         automatically at session end.
         """
-        cutoff = (datetime.now(timezone.utc) - timedelta(days=older_than_days)).isoformat()
+        # pending_facts.created_at is SQLite's CURRENT_TIMESTAMP format
+        # ('YYYY-MM-DD HH:MM:SS'), so an ISO 'T' cutoff compared
+        # lexicographically and expired rows up to a day early.
+        cutoff = (datetime.now(timezone.utc) - timedelta(days=older_than_days)).strftime(
+            "%Y-%m-%d %H:%M:%S"
+        )
         self._acquire_write_lock()
         try:
             cur = self.db.execute(
@@ -1065,6 +1115,7 @@ class MemoryEngine:
                         "fuzzy_update",
                         fact_id=fuzzy_id,
                         detail=json.dumps({"before_sha256": before_hash}),
+                        commit=False,
                     )
                     eid = fuzzy_id  # Return the existing fact's ID
                 else:
@@ -1085,6 +1136,7 @@ class MemoryEngine:
                             "possible_duplicate",
                             fact_id=eid,
                             detail=json.dumps({"new": eid, "duplicate_of": fuzzy_id}),
+                            commit=False,
                         )
 
             # Upsert FTS — must use the same rowid as the facts table
@@ -1173,9 +1225,20 @@ class MemoryEngine:
             backup_dir.mkdir(exist_ok=True)
             timestamp = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
             backup_path = backup_dir / f"memory_{timestamp}.db"
-            # Use SQLite backup API for consistency
-            with sqlite3.connect(str(self.db_path)) as src, sqlite3.connect(str(backup_path)) as dst:
+            n = 2
+            while backup_path.exists():
+                backup_path = backup_dir / f"memory_{timestamp}_{n}.db"
+                n += 1
+            # Use SQLite backup API for consistency. Close both handles
+            # explicitly: `with sqlite3.connect()` manages a transaction, not
+            # the connection, and an open handle blocks cleanup on Windows.
+            src = sqlite3.connect(str(self.db_path))
+            dst = sqlite3.connect(str(backup_path))
+            try:
                 src.backup(dst)
+            finally:
+                dst.close()
+                src.close()
             self._prune_backups()
             return backup_path
         finally:
@@ -1208,32 +1271,7 @@ class MemoryEngine:
                 self.db.execute("DELETE FROM embeddings WHERE fact_id = ?", (entropic_id,))
                 if EMBEDDINGS_IMPORTABLE:
                     invalidate_vector_cache()
-            if before:
-                now = datetime.now(timezone.utc).isoformat()
-                payload = {
-                    "content": before["content"],
-                    "title": "",
-                    "source": "deleted",
-                    "importance": before["importance"],
-                    "domain": before["domain"],
-                    "tags": before["tags"] or "",
-                    "sensitivity": before["sensitivity"] or "internal",
-                    "profile_id": self.profile_id(),
-                    "deleted": True,
-                }
-                self._enqueue_outbox(
-                    fact_id=entropic_id,
-                    op="delete",
-                    # Tombstone uses a NEW version: the shared log's
-                    # UNIQUE(origin_store, fact_id, version) index already holds
-                    # an event at the current version, so a delete at that same
-                    # version would be IGNORED and the tombstone never propagate.
-                    version=int(before["version"] or 1) + 1,
-                    written_at=now,
-                    fact_timestamp=before["fact_timestamp"] or "",
-                    payload=json.dumps(payload),
-                    sensitivity=before["sensitivity"],
-                )
+            self._enqueue_delete_for_fact(entropic_id, before)
             self.db.commit()
             self.audit("forget", fact_id=entropic_id, ok=row is not None)
             return row is not None
@@ -1348,15 +1386,20 @@ class MemoryEngine:
             archived = 0
             has_embeddings = self._has_embeddings_table()
             for fid in candidate_ids:
-                # Copy to archive (sensitivity preserved — EM-108)
+                before = self.db.execute(
+                    "SELECT version, sensitivity, fact_timestamp, domain, tags, importance"
+                    " FROM facts WHERE id = ?",
+                    (fid,),
+                ).fetchone()
+                # Copy to archive (sensitivity and provenance preserved — EM-108)
                 self.db.execute(
                     """INSERT OR REPLACE INTO facts_archive
                        (id, content, title, source, importance, domain, tags,
                         session_id, created_at, updated_at, last_accessed, access_count,
-                        sensitivity)
+                        sensitivity, profile_id, version)
                        SELECT id, content, title, source, importance, domain, tags,
                               session_id, created_at, updated_at, last_accessed, access_count,
-                              sensitivity
+                              sensitivity, profile_id, version
                        FROM facts WHERE id = ?""",
                     (fid,),
                 )
@@ -1369,6 +1412,9 @@ class MemoryEngine:
                 # on EMBEDDINGS_AVAILABLE.
                 if has_embeddings:
                     self.db.execute("DELETE FROM embeddings WHERE fact_id = ?", (fid,))
+                # Peers learn that a live fact became archived (tombstone),
+                # and unsent local rows for it are dropped.
+                self._enqueue_delete_for_fact(fid, before)
                 archived += 1
 
             self.db.commit()
@@ -1724,13 +1770,18 @@ class MemoryEngine:
             # symbol/number queries only — word queries never substring-sweep)
             like = f"%{escape_like(query)}%"
             like_params = (like, like, like)
+            like_where = ("WHERE (f.content LIKE ? ESCAPE '\\' OR f.title LIKE ? ESCAPE '\\' "
+                          "OR f.tags LIKE ? ESCAPE '\\')")
             if domain:
                 like_params = (*like_params, domain)
-                like_where = ("WHERE (f.content LIKE ? ESCAPE '\\' OR f.title LIKE ? ESCAPE '\\' "
-                              "OR f.tags LIKE ? ESCAPE '\\') AND f.domain = ?")
-            else:
-                like_where = ("WHERE f.content LIKE ? ESCAPE '\\' OR f.title LIKE ? ESCAPE '\\' "
-                              "OR f.tags LIKE ? ESCAPE '\\'")
+                like_where += " AND f.domain = ?"
+            if temporal_range:
+                like_params = (
+                    *like_params,
+                    temporal_range[0],
+                    temporal_range[1] + "T23:59:59",
+                )
+                like_where += " AND f.created_at >= ? AND f.created_at <= ?"
             rows = self.db.execute(
                 f"""
                 SELECT f.* FROM facts f
@@ -1882,12 +1933,13 @@ class MemoryEngine:
         This is a regex-based extraction — no LLM required.
         Designed for zero-cost, zero-latency background extraction.
         """
-        combined = f"{user_text}\n{assistant_text}"
         extracted: List[Dict[str, Any]] = []
 
-        # Pattern-based extraction
+        # Pattern-based extraction: first-person patterns run on the user's
+        # words only, never on the assistant's text (an assistant saying
+        # "I need more information" is not a user preference).
         for pattern, domain, importance, tag in _EXTRACTION_PATTERNS:
-            for m in re.finditer(pattern, combined, re.IGNORECASE):
+            for m in re.finditer(pattern, user_text, re.IGNORECASE):
                 # Use full match text (group(0)) — avoids tuple reconstruction
                 # garbage from multi-group patterns
                 content = m.group(0).strip()
@@ -1902,14 +1954,14 @@ class MemoryEngine:
                     importance, domain, tag, "auto_extract", promote,
                 )
 
-        # Preference detection via common patterns
+        # Preference detection via common positive patterns (the old negative
+        # pattern inverted statements into the opposite preference).
         preference_patterns = [
             (r"(?:i|we)\s+(?:prefer|want|like|use|using|need)\s+(.+?)(?:\.\s|$)", "People", 0.5),
-            (r"(?:don't|do not|never)\s+(?:want|like|need|use)\s+(.+?)(?:\.\s|$)", "People", 0.5),
         ]
 
         for pattern, domain, importance in preference_patterns:
-            for m in re.finditer(pattern, combined, re.IGNORECASE):
+            for m in re.finditer(pattern, user_text, re.IGNORECASE):
                 content = f"Preference: {m.group(1).strip().capitalize().rstrip('.')}."
                 if len(content) < 15 or len(content) > 300:
                     continue
@@ -2482,10 +2534,11 @@ class MemoryEngine:
             params.append(domain)
         where = ("WHERE " + " AND ".join(clauses)) if clauses else ""
         rows = self.db.execute(
-            f"SELECT * FROM episodes {where} ORDER BY start_ts ASC, created_at ASC LIMIT ?",
+            f"SELECT * FROM episodes {where}"
+            " ORDER BY COALESCE(start_ts, created_at) DESC, created_at DESC, rowid DESC LIMIT ?",
             (*params, limit),
         ).fetchall()
-        return [dict(r) for r in rows]
+        return [dict(r) for r in reversed(rows)]
 
     def recall_episodes(
         self,
@@ -2514,10 +2567,11 @@ class MemoryEngine:
             self.db,
             "SELECT e.* FROM episodes_fts f JOIN episodes e ON e.rowid = f.rowid "
             f"WHERE episodes_fts MATCH ?{where} "
-            "ORDER BY e.start_ts ASC, e.created_at ASC LIMIT ?",
+            "ORDER BY COALESCE(e.start_ts, e.created_at) DESC, e.created_at DESC,"
+            " e.rowid DESC LIMIT ?",
             (fts_query, *window_params, limit),
         )
-        return [dict(r) for r in rows]
+        return [dict(r) for r in reversed(rows)]
 
     def rebuild_episodes_fts(self) -> int:
         """Rebuild episodes_fts from the episodes table (orphan repair).
@@ -2710,10 +2764,10 @@ class MemoryEngine:
 
         where = ("WHERE " + " AND ".join(clauses)) if clauses else ""
         rows = self.db.execute(
-            f"SELECT * FROM facts {where} ORDER BY created_at ASC LIMIT ?",
+            f"SELECT * FROM facts {where} ORDER BY created_at DESC, rowid DESC LIMIT ?",
             (*params, limit),
         ).fetchall()
-        return [self._row_to_fact(r) for r in rows]
+        return [self._row_to_fact(r) for r in reversed(rows)]
 
     def _recall_like_fallback(
         self,

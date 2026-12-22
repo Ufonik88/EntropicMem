@@ -432,6 +432,17 @@ class ToolHandlers:
         schema = _SCHEMA_BY_NAME.get(target)
         if schema is None:
             return self._error(f"Unknown tool: {tool_name}")
+        if getattr(self, "_store_encrypted", False) or (
+            hasattr(self, "_store_is_encrypted") and self._store_is_encrypted()
+        ):
+            try:
+                from em_internal.security import ENCRYPTED_STORE_ERROR
+            except Exception:  # pragma: no cover
+                ENCRYPTED_STORE_ERROR = (
+                    "memory store is encrypted — run 'entropicmem security disable' "
+                    "to decrypt it first"
+                )
+            return self._blocked(ENCRYPTED_STORE_ERROR, "store_encrypted", deprecated=deprecated)
         translated: Any = args
         if translate is not None and isinstance(translated, dict):
             translated = translate(dict(translated))
@@ -495,6 +506,32 @@ class ToolHandlers:
             return "guest_tool", "guest_tool", [f"user:{self._gateway_user_id}"]
         return "agent_tool", "agent_tool", []
 
+    def _publish_scope(self) -> str:
+        config = getattr(self, "_config", {}) or {}
+        return str(config.get("publish_scope") or "shared")
+
+    def _guest_row_visible(self, *, sensitivity: Any, domain: Any) -> bool:
+        """Guest filter for v2 rows (v3 rows are filtered by the store scope)."""
+        if not self._is_guest():
+            return True
+        if (sensitivity or "internal") in ("sensitive", "secret"):
+            return False
+        scope = self._turn_scope()
+        hidden = set(getattr(scope, "hidden_domains", ()) or ())
+        if not hidden:
+            hidden = set((getattr(self, "_config", {}) or {}).get("guest_hidden_domains") or ())
+        return (domain or "") not in hidden
+
+    def _pii_locales(self) -> Tuple[str, ...]:
+        """The configured PII locale packs for a write."""
+        typed = getattr(self, "_typed_config", None)
+        values = getattr(getattr(typed, "privacy", None), "pii_locales", None)
+        if values:
+            return tuple(str(v) for v in values)
+        config = getattr(self, "_config", {}) or {}
+        values = config.get("locale_packs") or config.get("privacy.pii_locales") or ()
+        return tuple(str(v) for v in values)
+
     def _legacy_id(self, content: str) -> str:
         """The v2-shaped id to stamp on a profile-wide v3 write, or ``""``.
 
@@ -536,15 +573,19 @@ class ToolHandlers:
         except Exception as e:
             logger.exception("entropicmem_remember failed")
             return self._fail("entropicmem_remember", e)
+        if payload.get("ok"):
+            self._invalidate_prefetch()
         return json.dumps(payload)
 
     def _remember_v3(self, args: dict, content: str) -> Dict[str, Any]:
         from ..store.db import Store
         from ..store.memories import MemoryStore
         from ..store.types import MemoryDraft
+        from ..util.text import sanitize_fact_text
 
+        content = sanitize_fact_text(content)
         source, actor, tags = self._write_stamp()
-        write_scope = self._state.scope.write_scope()
+        write_scope = self._turn_write_scope()
         draft = MemoryDraft(
             content=content,
             kind=args.get("kind") or "fact",
@@ -560,12 +601,15 @@ class ToolHandlers:
             tags=tuple(tags),
             status="active",
             legacy_id="" if write_scope.user else self._legacy_id(content),
+            pii_locales=self._pii_locales(),
         )
         supersedes = (args.get("supersedes") or "").strip()
+        stored_content = content
+        stored_status = "active"
         store = Store(str(self._memory_db))
         try:
             with store.transaction() as conn:
-                memories = MemoryStore(conn)
+                memories = MemoryStore(conn, publish_scope=self._publish_scope())
                 if supersedes:
                     result = memories.supersede(
                         supersedes, draft, scope=write_scope, actor=actor, reason="supersedes",
@@ -578,6 +622,10 @@ class ToolHandlers:
                         injection_policy=self._injection_policy,
                     )
                 if result.ok:
+                    stored = memories.get(result.id)
+                    if stored is not None:
+                        stored_content = stored["content"]
+                        stored_status = stored["status"]
                     self._enqueue_projection(conn, write_scope)
         finally:
             store.close()
@@ -586,7 +634,13 @@ class ToolHandlers:
             if supersedes and reason == "not_found":
                 return self._blocked_payload(f"supersedes target not found: {supersedes}", "not_found")
             return self._blocked_payload(f"entropicmem_remember blocked: {reason}", reason)
-        vault_note = self._project_vault(content, "Knowledge", result.id)
+        vault_note = None
+        if (
+            stored_status == "active"
+            and result.decision != "noop_duplicate"
+            and not self._is_guest()
+        ):
+            vault_note = self._project_vault(stored_content, "Knowledge", result.id)
         return {
             "ok": True,
             "id": result.id,
@@ -610,7 +664,8 @@ class ToolHandlers:
         from em_internal.vault import Vault
 
         source, actor, tags = self._write_stamp()
-        with self._open_engine(scope=self._state.scope.write_scope()) as engine:
+        stored_content = None
+        with self._open_engine(scope=self._turn_write_scope()) as engine:
             eid = engine.remember(
                 content=content,
                 title=Vault.make_title(content) or "Fact",
@@ -622,7 +677,15 @@ class ToolHandlers:
                 actor=actor,
                 session_id=self._session_id,
             )
-        vault_note = self._project_vault(content, "Knowledge", eid)
+            try:
+                fact = engine.get_fact(eid)
+            except Exception:
+                fact = None
+            if fact is not None:
+                stored_content = getattr(fact, "content", None)
+        vault_note = None
+        if stored_content is not None and not self._is_guest():
+            vault_note = self._project_vault(stored_content, "Knowledge", eid)
         payload: Dict[str, Any] = {
             "ok": True,
             "id": eid,
@@ -635,27 +698,33 @@ class ToolHandlers:
             payload["warnings"] = warnings
         return payload
 
+    def _notes_for(self, entropic_ids: List[str]) -> List[Dict[str, Any]]:
+        from ..vault.notes import notes_for_ids
+
+        return notes_for_ids(self._index_db, entropic_ids, self._vault_path)
+
     def _project_vault(self, content: str, domain: str, memory_id: str) -> Optional[str]:
         """Write the vault note projection for a remembered fact (best effort)."""
-        vault_note = None
-        vault = None
-        if self._vault_path and self._vault_path.is_dir():
-            from em_internal.vault import Vault
+        from ..vault.notes import note_body, notes_for_ids
 
-            vault = Vault(self._vault_path)
-            body = (
-                f"## Fact\n{content}\n\n## Source\n- entropicmem_remember\n\n"
-                f"## Links\n- [[{domain}/Index]]\n"
-            )
-            vault_note = vault.write_note(
-                domain,
-                Vault.make_title(content) or "Fact",
-                body,
-                tags=["durable", "agent"],
-                domain=domain,
-                frontmatter={"entropic_id": memory_id},
-            )
-        if self._index_db and vault is not None and vault_note is not None:
+        if not (self._vault_path and self._vault_path.is_dir()):
+            return None
+        existing = notes_for_ids(self._index_db, [memory_id], self._vault_path)
+        if existing:
+            return existing[0]["path"]
+        from em_internal.vault import Vault
+
+        vault = Vault(self._vault_path)
+        body = note_body(content, domain)
+        vault_note = vault.write_note(
+            domain,
+            Vault.make_title(content) or "Fact",
+            body,
+            tags=["durable", "agent"],
+            domain=domain,
+            frontmatter={"entropic_id": memory_id},
+        )
+        if self._index_db and vault_note is not None:
             from em_internal.index import VaultIndex
 
             idx = VaultIndex(self._index_db)
@@ -696,9 +765,13 @@ class ToolHandlers:
                     ids, kinds, time_from, time_to, include_history
                 )
             elif query:
+                per_source: List[List[Dict[str, Any]]] = []
                 for source in sources:
+                    if source in ("notes", "shared") and self._is_guest():
+                        warnings.append(f"{source}: refused for guest users")
+                        continue
                     try:
-                        results.extend(
+                        per_source.append(
                             self._search_source(
                                 source,
                                 query,
@@ -713,6 +786,17 @@ class ToolHandlers:
                     except Exception as exc:
                         logger.warning("entropicmem_search: source %s failed: %s", source, exc)
                         warnings.append(f"{source}: {type(exc).__name__}")
+                        per_source.append([])
+                # Interleave sources round-robin so no source can crowd the
+                # others out of the shared result limit.
+                idx = 0
+                while len(results) < limit and any(idx < len(lst) for lst in per_source):
+                    for lst in per_source:
+                        if idx < len(lst):
+                            results.append(lst[idx])
+                            if len(results) >= limit:
+                                break
+                    idx += 1
             results = results[:limit]
         except Exception as e:
             logger.exception("entropicmem_search failed")
@@ -762,7 +846,7 @@ class ToolHandlers:
             store = Store(str(self._memory_db))
             try:
                 memories = MemoryStore(store.reader())
-                scope = self._state.scope.to_scope()
+                scope = self._turn_scope()
                 for raw in ids:
                     row = memories.get(raw, scope=scope)
                     if row is None or row["status"] == "deleted":
@@ -787,6 +871,12 @@ class ToolHandlers:
             for raw in ids:
                 fact = engine.get_fact(raw)
                 if fact is None:
+                    missing.append(raw)
+                    continue
+                if not self._guest_row_visible(
+                    sensitivity=getattr(fact, "sensitivity", None),
+                    domain=getattr(fact, "domain", None),
+                ):
                     missing.append(raw)
                     continue
                 rows.append(self._fact_result(fact, score=None, why=["ids"]))
@@ -815,7 +905,7 @@ class ToolHandlers:
             store = Store(str(self._memory_db))
             try:
                 conn = store.reader()
-                scope = self._state.scope.to_scope()
+                scope = self._turn_scope()
                 # EM-412: the flag-gated query embedding, fail-soft inside the
                 # seam; ``None`` (off, unavailable, or failed) passes exactly
                 # the pre-wiring call shape and serves the lexical ranking.
@@ -842,7 +932,7 @@ class ToolHandlers:
                 )
                 if diagnostics is not None and getattr(outcome, "diagnostics", None):
                     diagnostics.update(outcome.diagnostics)
-                memories = MemoryStore(conn)
+                memories = MemoryStore(conn, publish_scope=self._publish_scope())
                 rows: List[Dict[str, Any]] = []
                 seen: set = set()
                 for ranking in outcome.rankings:
@@ -874,10 +964,11 @@ class ToolHandlers:
                 return rows[:limit]
             finally:
                 store.close()
+        pool_limit = limit * 4 if (kinds or time_from or time_to or include_history) else limit
         with self._open_engine() as engine:
             facts = engine.recall_hybrid(
                 query,
-                top_k=limit,
+                top_k=pool_limit,
                 fts_weight=self._config.get("hybrid_fts_weight", 0.6),
                 vec_weight=self._config.get("hybrid_vec_weight", 0.4),
                 expand_links=False,
@@ -887,6 +978,11 @@ class ToolHandlers:
         for fact in facts:
             if kinds and "fact" not in kinds:
                 break
+            if not self._guest_row_visible(
+                sensitivity=getattr(fact, "sensitivity", None),
+                domain=getattr(fact, "domain", None),
+            ):
+                continue
             if not _within(getattr(fact, "created_at", None), time_from, time_to):
                 continue
             rows.append(
@@ -903,8 +999,14 @@ class ToolHandlers:
 
             store = Store(str(self._memory_db))
             try:
-                scope = self._state.scope.to_scope()
-                rows = EpisodeStore(store.reader()).search_episodes(query, scope, None, limit=limit)
+                scope = self._turn_scope()
+                end = None
+                if time_to:
+                    end = time_to if "T" in time_to else time_to + "T23:59:59"
+                time_range = (time_from or None, end) if (time_from or time_to) else None
+                rows = EpisodeStore(store.reader()).search_episodes(
+                    query, scope, time_range, limit=limit
+                )
                 out = []
                 for row in rows:
                     when = row.get("start_at") or row.get("created_at") or ""
@@ -1101,16 +1203,21 @@ class ToolHandlers:
             from ..store.db import Store
             from ..store.memories import MemoryStore
             from ..store.types import MemoryDraft, MemoryPatch
+            from ..util.text import sanitize_fact_text
 
+            content = sanitize_fact_text(content)
             source, actor, tags = self._write_stamp()
-            write_scope = self._state.scope.write_scope()
+            write_scope = self._turn_write_scope()
+            old_row: Optional[Dict[str, Any]] = None
+            new_row: Optional[Dict[str, Any]] = None
             store = Store(str(self._memory_db))
             try:
                 with store.transaction() as conn:
-                    memories = MemoryStore(conn)
-                    row = memories.get(memory_id, scope=self._state.scope.to_scope())
+                    memories = MemoryStore(conn, publish_scope=self._publish_scope())
+                    row = memories.get(memory_id, scope=self._turn_scope())
                     if row is None:
                         return self._blocked(f"memory not found: {memory_id}", "not_found")
+                    old_row = dict(row)
                     if mode == "edit":
                         patch = MemoryPatch(
                             content=content,
@@ -1121,6 +1228,7 @@ class ToolHandlers:
                             # EM-703: the edit refreshes the injection flags
                             # under the same trust pair.
                             injection_policy=self._injection_policy,
+                            pii_locales=self._pii_locales(),
                         )
                     else:
                         draft = MemoryDraft(
@@ -1133,12 +1241,15 @@ class ToolHandlers:
                             source_session=self._session_id,
                             tags=tuple(tags),
                             status="active",
+                            pii_locales=self._pii_locales(),
                         )
                         result = memories.supersede(
                             row["id"], draft, scope=write_scope, actor=actor, reason=reason,
                             injection_policy=self._injection_policy,
                         )
                     if result.ok:
+                        stored = memories.get(result.id)
+                        new_row = dict(stored) if stored is not None else None
                         self._enqueue_projection(conn, write_scope)
             finally:
                 store.close()
@@ -1150,9 +1261,39 @@ class ToolHandlers:
                 f"entropicmem_update blocked: {result.reason_code or result.decision}",
                 result.reason_code or "blocked",
             )
-        return json.dumps(
-            {"ok": True, "id": result.id, "status": result.status, "decision": result.decision}
-        )
+        payload: Dict[str, Any] = {
+            "ok": True, "id": result.id, "status": result.status, "decision": result.decision,
+        }
+        warnings: List[str] = []
+        try:
+            if old_row is not None:
+                from ..vault.notes import remove_notes_for_memory
+
+                ids = [old_row.get("id", ""), old_row.get("legacy_id", "")]
+                outcome = remove_notes_for_memory(
+                    vault_path=self._vault_path, index_db=self._index_db,
+                    entropic_ids=ids, content=old_row.get("content", ""),
+                    domain=old_row.get("domain", "Knowledge"),
+                )
+                if outcome["kept"]:
+                    payload["vault_note_kept"] = outcome["kept"][0]
+            if (
+                new_row is not None
+                and new_row.get("status") == "active"
+                and not self._is_guest()
+            ):
+                vault_note = self._project_vault(
+                    new_row.get("content", ""), new_row.get("domain", "Knowledge"),
+                    new_row["id"],
+                )
+                if vault_note:
+                    payload["vault_note"] = vault_note
+        except Exception as exc:  # a vault failure never undoes a successful update
+            warnings.append(f"vault_update: {type(exc).__name__}")
+        if warnings:
+            payload["warnings"] = warnings
+        self._invalidate_prefetch()
+        return json.dumps(payload)
 
     # --- forget ---------------------------------------------------------------
 
@@ -1251,6 +1392,24 @@ class ToolHandlers:
             out["failed"] = failed
         return json.dumps(out)
 
+    def _cleanup_vault_after_forget(
+        self, ids: List[str], content: str, domain: str
+    ) -> Dict[str, Any]:
+        """Remove generated notes after a forget; return warnings/kept info."""
+        extra: Dict[str, Any] = {}
+        try:
+            from ..vault.notes import remove_notes_for_memory
+
+            outcome = remove_notes_for_memory(
+                vault_path=self._vault_path, index_db=self._index_db,
+                entropic_ids=ids, content=content, domain=domain or "Knowledge",
+            )
+            if outcome["kept"]:
+                extra["vault_note_kept"] = outcome["kept"][0]
+        except Exception as exc:  # a vault failure never fails the forget
+            extra["warnings"] = [f"vault_forget: {type(exc).__name__}"]
+        return extra
+
     def _forget_one(self, memory_id: str, reason: str) -> Dict[str, Any]:
         if self._v3_store():
             from ..store.db import Store
@@ -1260,35 +1419,66 @@ class ToolHandlers:
             store = Store(str(self._memory_db))
             try:
                 with store.transaction() as conn:
-                    memories = MemoryStore(conn)
-                    row = memories.get(memory_id, scope=self._state.scope.to_scope())
+                    memories = MemoryStore(conn, publish_scope=self._publish_scope())
+                    row = memories.get(memory_id, scope=self._turn_scope())
                     if row is None:
                         return self._blocked_payload(f"memory not found: {memory_id}", "not_found")
+                    row_for_cleanup = dict(row)
                     if row["status"] == "deleted":
-                        return {
+                        result = None
+                        payload: Dict[str, Any] = {
                             "ok": True,
                             "id": row["id"],
                             "status": "deleted",
                             "decision": "already_forgotten",
                         }
-                    result = memories.set_status(
-                        row["id"], "deleted", actor=actor, reason="forget"
-                    )
-                    if result.ok:
-                        self._enqueue_projection(conn, self._state.scope.write_scope())
+                    else:
+                        result = memories.set_status(
+                            row["id"], "deleted", actor=actor, reason="forget"
+                        )
+                        if result.ok:
+                            self._enqueue_projection(conn, self._turn_write_scope())
+                        payload = {
+                            "ok": True, "id": result.id, "status": "deleted",
+                            "decision": "forgotten",
+                        }
             finally:
                 store.close()
-            if not result.ok:
+            if result is not None and not result.ok:
                 return self._blocked_payload(
                     f"entropicmem_forget blocked: {result.reason_code or result.decision}",
                     result.reason_code or "blocked",
                 )
-            return {"ok": True, "id": result.id, "status": "deleted", "decision": "forgotten"}
+            ids = [row_for_cleanup.get("id", ""), row_for_cleanup.get("legacy_id", "")]
+            payload.update(
+                self._cleanup_vault_after_forget(
+                    ids, row_for_cleanup.get("content", ""),
+                    row_for_cleanup.get("domain", "Knowledge"),
+                )
+            )
+            self._invalidate_prefetch()
+            return payload
+        old_fact = None
         with self._open_engine() as engine:
+            try:
+                old_fact = engine.get_fact(memory_id)
+            except Exception:
+                old_fact = None
             gone = engine.forget(memory_id, confirm=True)
         if not gone:
             return self._blocked_payload(f"memory not found: {memory_id}", "not_found")
-        return {"ok": True, "id": memory_id, "status": "deleted", "decision": "forgotten"}
+        payload = {
+            "ok": True, "id": memory_id, "status": "deleted", "decision": "forgotten",
+        }
+        payload.update(
+            self._cleanup_vault_after_forget(
+                [memory_id, getattr(old_fact, "id", "")],
+                getattr(old_fact, "content", "") or "",
+                getattr(old_fact, "domain", "Knowledge") or "Knowledge",
+            )
+        )
+        self._invalidate_prefetch()
+        return payload
 
     # --- timeline -------------------------------------------------------------
 
@@ -1333,7 +1523,7 @@ class ToolHandlers:
 
             store = Store(str(self._memory_db))
             try:
-                scope = self._state.scope.to_scope()
+                scope = self._turn_scope()
                 entities = EntityStore(store.reader())
                 entity_id = entities.find_entity(name)
                 card = entities.entity_card(entity_id, scope) if entity_id else None
@@ -1344,9 +1534,14 @@ class ToolHandlers:
             return self._fail("entropicmem_entity", e)
         if card is None:
             return json.dumps({"ok": True, "found": False, "name": name})
+        from ..store.memories import _in_scope
+
+        scope = self._turn_scope()
         memories = []
         for row in card.get("memories") or []:
             if not include_history and row.get("status") == "superseded":
+                continue
+            if scope is not None and not _in_scope(row, scope):
                 continue
             content, flagged = _screen_for_injection(row.get("content") or "")
             memories.append({**row, "content": content, "injection_flagged": flagged})
@@ -1403,6 +1598,7 @@ class ToolHandlers:
             return self._fail("entropicmem_profile", e)
         if not success:
             return self._error(f"Patch text not found in {target} core memory")
+        self._invalidate_prefetch()
         return json.dumps({"ok": True, "target": target, "patched": True})
 
     # --- review ---------------------------------------------------------------
@@ -1481,8 +1677,8 @@ class ToolHandlers:
             store = Store(str(self._memory_db))
             try:
                 with store.transaction() as conn:
-                    memories = MemoryStore(conn)
-                    row = memories.get(memory_id, scope=self._state.scope.to_scope())
+                    memories = MemoryStore(conn, publish_scope=self._publish_scope())
+                    row = memories.get(memory_id, scope=self._turn_scope())
                     if row is None:
                         return self._blocked_payload(f"memory not found: {memory_id}", "not_found")
                     result = memories.set_status(
@@ -1498,6 +1694,7 @@ class ToolHandlers:
                     f"entropicmem_review blocked: {result.reason_code or result.decision}",
                     result.reason_code or "blocked",
                 )
+            self._invalidate_prefetch()
             return {
                 "ok": True,
                 "id": result.id,
@@ -1508,6 +1705,7 @@ class ToolHandlers:
             outcome = engine.promote_pending(memory_id) if promote else engine.discard_pending(memory_id)
         if not outcome:
             return self._blocked_payload(f"pending memory not found: {memory_id}", "not_found")
+        self._invalidate_prefetch()
         return {
             "ok": True,
             "id": memory_id,
@@ -1529,8 +1727,8 @@ class ToolHandlers:
         store = Store(str(self._memory_db))
         try:
             with store.transaction() as conn:
-                memories = MemoryStore(conn)
-                row = memories.get(memory_id, scope=self._state.scope.to_scope())
+                memories = MemoryStore(conn, publish_scope=self._publish_scope())
+                row = memories.get(memory_id, scope=self._turn_scope())
                 if row is None:
                     return self._blocked_payload(f"memory not found: {memory_id}", "not_found")
                 try:
@@ -1548,6 +1746,7 @@ class ToolHandlers:
                 f"entropicmem_review blocked: {result.reason_code or result.decision}",
                 result.reason_code or "blocked",
             )
+        self._invalidate_prefetch()
         return {"ok": True, "id": result.id, "status": "active", "decision": "restored"}
 
     def _review_feedback(self, memory_id: str, signal: str) -> Dict[str, Any]:
@@ -1562,8 +1761,8 @@ class ToolHandlers:
         store = Store(str(self._memory_db))
         try:
             with store.transaction() as conn:
-                memories = MemoryStore(conn)
-                row = memories.get(memory_id, scope=self._state.scope.to_scope())
+                memories = MemoryStore(conn, publish_scope=self._publish_scope())
+                row = memories.get(memory_id, scope=self._turn_scope())
                 if row is None:
                     return self._blocked_payload(f"memory not found: {memory_id}", "not_found")
                 memories.record_feedback(
@@ -1571,6 +1770,7 @@ class ToolHandlers:
                 )
         finally:
             store.close()
+        self._invalidate_prefetch()
         return {
             "ok": True,
             "id": row["id"],
@@ -1588,7 +1788,25 @@ class ToolHandlers:
             return error
         try:
             with engine:
-                s = dict(engine.stats())
+                if self._is_guest() and not self._v3_store():
+                    facts = [
+                        f for f in engine.list_facts(limit=10000)
+                        if self._guest_row_visible(
+                            sensitivity=getattr(f, "sensitivity", None),
+                            domain=getattr(f, "domain", None),
+                        )
+                    ]
+                    domains: Dict[str, int] = {}
+                    for fact in facts:
+                        dom = getattr(fact, "domain", "") or ""
+                        domains[dom] = domains.get(dom, 0) + 1
+                    s = {
+                        "fact_count": len(facts),
+                        "db_path": str(self._memory_db),
+                        "domains": domains,
+                    }
+                else:
+                    s = dict(engine.stats())
             owners = [
                 str(u).strip()
                 for u in (self._config.get("owner_user_ids") or [])

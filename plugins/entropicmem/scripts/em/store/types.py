@@ -117,7 +117,7 @@ def may_read_owner_only(scope: "Scope") -> bool:
     the v2 single-owner, no-gateway and CLI case — and a scoped caller must
     assert ``is_owner``.
     """
-    return scope.user == "" or bool(scope.is_owner)
+    return not scope.guest and (scope.user == "" or bool(scope.is_owner))
 
 
 def row_is_owner_only(row: "Mapping[str, Any]") -> bool:
@@ -195,6 +195,12 @@ class Scope:
     chat_type: str = ""
     author: str = ""
     is_owner: bool = False
+    #: Explicit guest flag (EM-118/3.0.6): in profile mode a guest's scope has
+    #: ``user == ""``, and the owner check must not treat that as the owner.
+    guest: bool = False
+    #: Domains a guest may never read (config ``scope.guest_hidden_domains``).
+    #: Carried on the scope so every SQL reader inherits the same exclusion.
+    hidden_domains: tuple[str, ...] = ()
 
     @property
     def profile_wide(self) -> bool:

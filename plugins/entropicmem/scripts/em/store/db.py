@@ -111,6 +111,18 @@ def open_db(
     close every connection from whichever thread calls ``close()``.
     """
     path = Path(path)
+    # An encrypted store has no plaintext database to open; never create a
+    # fresh empty one beside the marker.
+    marker = path.parent / ".encrypted"
+    if marker.exists():
+        try:
+            from em_internal.security import ENCRYPTED_STORE_ERROR as message
+        except Exception:  # pragma: no cover
+            message = (
+                "memory store is encrypted — run 'entropicmem security disable' "
+                "to decrypt it first"
+            )
+        raise RuntimeError(message)
     if readonly:
         uri = f"file:{pathname2url(str(path.resolve()))}?mode=ro"
         conn = sqlite3.connect(
@@ -177,10 +189,11 @@ def write_txn(
             time.sleep(base_delay * (2 ** (attempt - 1)) + random.uniform(0, base_delay))
     try:
         yield conn
+        conn.execute("COMMIT")
     except BaseException:
-        conn.execute("ROLLBACK")
+        if conn.in_transaction:
+            conn.execute("ROLLBACK")
         raise
-    conn.execute("COMMIT")
 
 
 def _create_lock_exclusive(path: Path, stale_after: float) -> int:

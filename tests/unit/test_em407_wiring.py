@@ -236,7 +236,6 @@ def test_get_config_schema_is_typed_with_dotted_keys():
         "core.writable_by_agent",
         "embeddings.backend",
         "formation.mode",
-        "formation.llm",
         "vault.projection",
         "paths.vault_path",
     } <= set(schema)
@@ -625,8 +624,20 @@ def test_cmd_init_prints_the_worker_cron_line(tmp_path, monkeypatch, capsys):
         dry_run=False,
         force=False,
     )
+    # The hint is printed only when the store is v3.
+    store_dir = tmp_path / "hermes" / "entropicmem"
+    store_dir.mkdir(parents=True, exist_ok=True)
+    from em.store.db import Store
+    from em.store.migrations import migrate
+
+    store = Store(str(store_dir / "memory.db"))
+    try:
+        with store.writer() as conn:
+            migrate(conn)
+    finally:
+        store.close()
     assert cli.cmd_init(args) == 0
     out = capsys.readouterr().out
     assert "EntropicMem initialized." in out
     assert "hermes cron create" in out
-    assert "worker run" in out
+    assert "worker run --max-seconds 120" in out

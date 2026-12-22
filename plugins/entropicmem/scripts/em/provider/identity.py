@@ -92,7 +92,11 @@ def read_scope_mode(config_path: _PathLike) -> Optional[str]:
         return None
     section = _plugin_section(data)
     mode = str(section.get("scope_mode") or "").strip().lower()
-    return mode or None
+    if not mode:
+        nested = section.get("scope")
+        if isinstance(nested, dict):
+            mode = str(nested.get("mode") or "").strip().lower()
+    return None if mode in ("", "auto") else mode
 
 
 class ConfigSignatureCache:

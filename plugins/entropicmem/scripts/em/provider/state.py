@@ -17,6 +17,7 @@ window ledger.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from typing import Optional
 
 from ..policy.scopes import ScopeContext
 
@@ -41,8 +42,13 @@ class ProviderState:
     scope: ScopeContext = field(default_factory=ScopeContext)
     #: What the most recent :meth:`prefetch` injected; ``recall_status`` reads it.
     last_recall_count: int = 0
-    #: sha256 of the core block as issued by the last ``system_prompt_block``.
-    core_baseline: str = ""
+    #: sha256 of the core block as issued by the last ``system_prompt_block``
+    #: (owner view). ``None`` means "no baseline yet": the first prefetch or
+    #: prompt records it without reporting a delta.
+    core_baseline: Optional[str] = None
+    #: The same baseline for the guest view (Persona only), so an owner hash
+    #: is never compared with a guest's shorter block.
+    core_baseline_guest: Optional[str] = None
     #: EM-405: the per-session turn counter. Incremented in ``on_turn_start``,
     #: persisted to the v3 store's ``meta`` as ``turn_index:<sid>`` so a restart
     #: continues the sequence, and stamped on the writes made during the turn
@@ -66,6 +72,10 @@ class ProviderState:
     window_chars: int = 0
     window_session: str = ""
     last_turn_ts: float = 0.0
+    #: 3.0.6: ``[first_message_seq, turn_index]`` pairs for the unsealed window,
+    #: so extracted candidates record the conversation turn rather than the
+    #: faster-growing message sequence number (``/undo`` retracts by turn).
+    turn_map: list = field(default_factory=list)
 
     def writes_allowed(self) -> bool:
         """True only for the primary agent context.
