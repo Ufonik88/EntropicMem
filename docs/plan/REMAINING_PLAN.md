@@ -1,7 +1,7 @@
 # EntropicMem: remaining plan (from the 2.8.1 safe point)
 
 > **2026-12-22: EntropicMem 3.0.6 implementation committed on `fix/3.0.6`
-> (`1a667be`, cut from `origin/main` at `310bcff`), pushed, PR #39 open — not
+> (`e53add1`, cut from `origin/main` at `310bcff`), pushed, PR #39 open — not
 > merged.** All plan cards 1.1–9.1 implemented and verified:
 > 3.0.6 quick wins and packaging; write safety (scope, secrets, locale
 > redaction, tags, duplicates, promotion, vault notes); config wiring and guest
@@ -16,7 +16,7 @@
 > dated LIKE recall; encryption coverage/refusals/liveness; docs truth;
 > `tests/seams/` + CI CLI/build/Windows checks; version bump to 3.0.6 and
 > CHANGELOG. **Verification:** full suite green on Python 3.12 and 3.10
-> (figures in `BASELINE.md`/`suite_figures.json` at `1a667be`), `ruff check .`
+> (figures in `BASELINE.md`/`suite_figures.json` at `e53add1`), `ruff check .`
 > clean; GitHub CI runs on PR #39. **Skipped/deferred (owner-approved in plan
 > §10/§9.2):** release/tag/catalog re-pin (§9.2), live-store cutover,
 > embeddings prune run, blank-profile merge, docs-size reduction, 3.1.0
