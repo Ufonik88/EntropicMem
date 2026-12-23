@@ -10,12 +10,14 @@ migrating a v2 store to the v3 engine.
 
 ## The one-paragraph answer
 
-Updating the plugin does not touch your data. The 3.0 provider detects the
-store's schema version and keeps serving a v2 store with the v2 engine — the
-same behavior, the same files, no migration. The v3 engine (semantic recall,
-the vault projection, the graph, episodes, formation) activates only after a
-deliberate, backed-up migration you run yourself. New capabilities ship
-switched off (`vault.projection: none`, `vault.ingest_human_edits: false`,
+Updating the plugin does not touch your data. The provider detects the store's
+schema version and keeps serving an existing v2 store with the v2 engine — the
+same behavior, the same files, no migration. A fresh Hermes install created by
+3.1.0 starts directly on the v3 schema (and an existing v2 store is still never
+migrated automatically). On v3 stores, v3 retrieval and the prefetch service
+are on by default since 3.1.0; set `ENTROPICMEM_V3_RETRIEVAL=0` to force the
+legacy scoring path. Write-side capabilities remain opt-in
+(`vault.projection: none`, `vault.ingest_human_edits: false`,
 `formation.mode: off`), so nothing writes anywhere without your asking.
 
 ## What the drills drive, and what they prove
@@ -45,14 +47,14 @@ recorded edge cases (duplicate content, orphans, unparseable timestamps,
   restore/feedback actions answer `needs_v3_store`. Remember, search, forget
   and stats keep working. Nothing is lost — the features are waiting on the
   migration.
-- **Tool names:** the legacy tool names (`entropicmem_recall`, `_query`,
-  `_get`, `_patch_core`, `_consolidate`) route to the new surface for one
-  minor version and report `deprecated_tool`. The mapping is:
-  `_recall`/`_query`/`_get` → `entropicmem_search`, `_patch_core` →
-  **`entropicmem_profile`** (`action="patch"`), `_consolidate` →
-  `entropicmem_review` (`action="consolidate_preview"` — the tool only ever
-  previews; running a real consolidation stays CLI-only, by design). The
-  previously planned name `entropicmem_patch_core_memory` never existed.
+- **Tool names:** 3.1.0 removed the legacy tool names (`entropicmem_recall`,
+  `_query`, `_get`, `_patch_core`, `_consolidate`); calling one now answers
+  `Unknown tool`. Use the nine current names: `_recall`/`_query`/`_get` →
+  `entropicmem_search`, `_patch_core` → **`entropicmem_profile`**
+  (`action="patch"`), `_consolidate` → `entropicmem_review`
+  (`action="consolidate_preview"` — the tool only ever previews; running a real
+  consolidation stays CLI-only, by design). The previously planned name
+  `entropicmem_patch_core_memory` never existed.
 - **The system prompt is rebuilt** (policy text, conditional tool bullets, an
   800-token core budget) — model behavior can shift subtly.
 - **The remember surface tightened:** the v2 remember forced
@@ -106,7 +108,8 @@ recorded edge cases (duplicate content, orphans, unparseable timestamps,
    path guard runs only when a migration would actually run (a drill pins
    it), so the opt-in is the one-time act it was meant to be. Creating a
    fresh store needs no env var either (an empty store has nothing the guard
-   protects).
+   protects); fresh Hermes installs create v3 directly, while the CLI keeps
+   its existing fresh-store selection unless instructed to migrate.
 4. The drill report is the evidence this is safe for real stores: the data
    move is lossless (renames, not drops), duplicates are superseded rather
    than deleted, orphan rows are preserved in the `v2_*` tables, and the audit

@@ -3,7 +3,9 @@
 Mirrors tests/conftest.py (scripts dir on sys.path, Hermes host module mocked)
 so the provider-backed v2 adapter can be constructed without a Hermes install.
 """
+import contextvars
 import sys
+import threading
 from pathlib import Path
 from unittest.mock import MagicMock
 
@@ -20,3 +22,15 @@ _mock_memory_provider = MagicMock()
 sys.modules.setdefault("agent", MagicMock())
 sys.modules.setdefault("agent.memory_provider", _mock_memory_provider)
 _mock_memory_provider.MemoryProvider = type("MemoryProvider", (), {})
+
+
+def _spawn_context_thread(target, *, name=None, daemon=True, args=(), kwargs=None):
+    ctx = contextvars.copy_context()
+    return threading.Thread(
+        target=lambda: ctx.run(target, *args, **(kwargs or {})),
+        name=name,
+        daemon=daemon,
+    )
+
+
+_mock_memory_provider.spawn_context_thread = _spawn_context_thread

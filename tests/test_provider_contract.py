@@ -368,9 +368,17 @@ def test_the_surface_covers_the_pins_optional_hooks():
 
 PLUGIN_INIT = REPO / "plugins" / "entropicmem" / "__init__.py"
 PROVIDER_IMPL = SCRIPTS / "em" / "provider" / "provider.py"
-# EM-404 slice 2: the tool surface is the other file of the implementation, so
-# the no-host rule below covers both.
+# EM-404 slice 2 split the tools out; 3.1.0 split the mixins out too, so the
+# no-host rule covers the whole provider implementation.
 TOOLS_IMPL = SCRIPTS / "em" / "provider" / "tools.py"
+PROVIDER_PARTS = (
+    PROVIDER_IMPL,
+    TOOLS_IMPL,
+    SCRIPTS / "em" / "provider" / "base.py",
+    SCRIPTS / "em" / "provider" / "config_mixin.py",
+    SCRIPTS / "em" / "provider" / "prefetch_mixin.py",
+    SCRIPTS / "em" / "provider" / "lifecycle_mixin.py",
+)
 
 
 def test_the_plugin_package_is_a_thin_host_shell():
@@ -402,7 +410,7 @@ def test_the_provider_implementation_imports_no_host():
     import ast
 
     offending = []
-    for path in (PROVIDER_IMPL, TOOLS_IMPL):
+    for path in PROVIDER_PARTS:
         tree = ast.parse(path.read_text(encoding="utf-8"))
         for node in ast.walk(tree):
             if isinstance(node, ast.Import):

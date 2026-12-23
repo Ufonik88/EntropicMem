@@ -25,8 +25,8 @@ _PEP440_DEV = re.compile(r"^\d+\.\d+\.\d+\.dev\d+$")
 
 
 def test_em_version_is_the_released_patch():
-    """The released form: exactly 3.0.6."""
-    assert em.__version__ == "3.0.6", em.__version__
+    """The prepared 3.1.0 version."""
+    assert em.__version__ == "3.1.0", em.__version__
 
 
 def _pyproject_text() -> str:

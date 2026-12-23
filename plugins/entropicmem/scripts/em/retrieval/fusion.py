@@ -378,7 +378,7 @@ def rank(
 
 
 def legacy_tokens(ranking: Ranking) -> List[Any]:
-    """The flat, v2-shaped reason list §3.6 keeps for one minor version.
+    """The flat, v2-shaped reason list §3.6 keeps for compatibility.
 
     ``why_retrieved_tokens`` is the string-only form the provider and the facade
     have always emitted (``["fts", "recency"]``); wiring it onto the recall path

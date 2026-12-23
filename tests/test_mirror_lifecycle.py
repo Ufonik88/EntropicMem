@@ -25,12 +25,19 @@ def provider(make_provider, home_a):
 
 
 def _mirrored(provider):
-    engine, err = provider._memory_engine()
-    assert err is None, err
-    with engine:
-        rows = engine.db.execute(
-            "SELECT content, tags FROM facts WHERE tags LIKE '%mirrored%'"
+    import sqlite3
+    from pathlib import Path
+
+    if not Path(provider._memory_db).is_file():
+        return []
+    conn = sqlite3.connect(str(provider._memory_db))
+    try:
+        rows = conn.execute(
+            "SELECT content, tags FROM memories"
+            " WHERE status='active' AND tags LIKE '%mirrored%'"
         ).fetchall()
+    finally:
+        conn.close()
     return [(r[0], r[1] or "") for r in rows]
 
 
@@ -82,10 +89,15 @@ class TestMirrorLifecycle:
         provider.on_memory_write("replace", "user", B, metadata={"previous_content": A})
         provider.on_memory_write("remove", "user", "", metadata={"previous_content": B})
         assert _mirrored(provider) == []
-        engine, err = provider._memory_engine()
-        assert err is None, err
-        with engine:
-            n = engine.db.execute("SELECT COUNT(*) FROM facts").fetchone()[0]
+        import sqlite3
+
+        conn = sqlite3.connect(str(provider._memory_db))
+        try:
+            n = conn.execute(
+                "SELECT COUNT(*) FROM memories WHERE status='active'"
+            ).fetchone()[0]
+        finally:
+            conn.close()
         assert n == 0, f"stale rows after add→replace→remove: {n}"
 
 

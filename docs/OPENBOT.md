@@ -19,11 +19,11 @@ This page covers three things:
 The MCP entry point is the `entropicmem-mcp` console script:
 
 ```bash
-pipx install https://github.com/Ufonik88/EntropicMem/releases/download/v3.0.6/entropicmem-3.0.6-py3-none-any.whl
+pipx install https://github.com/Ufonik88/EntropicMem/releases/download/v3.1.0/entropicmem-3.1.0-py3-none-any.whl
 # or, with git on the machine:
-pipx install "git+https://github.com/Ufonik88/EntropicMem@v3.0.6"
+pipx install "git+https://github.com/Ufonik88/EntropicMem@v3.1.0"
 # or, in a project venv:
-python3 -m pip install https://github.com/Ufonik88/EntropicMem/releases/download/v3.0.6/entropicmem-3.0.6-py3-none-any.whl
+python3 -m pip install https://github.com/Ufonik88/EntropicMem/releases/download/v3.1.0/entropicmem-3.1.0-py3-none-any.whl
 ```
 
 The wheel is attached to the release by `.github/workflows/release.yml`; the

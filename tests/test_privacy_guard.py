@@ -117,36 +117,42 @@ class TestGuestCoreMemory:
 
 class TestGuestWriteStamping:
     def test_guest_writes_stamped(self, make_provider, home_a):
+        import sqlite3
+
         provider, host = _provider(make_provider, home_a, GUEST)
         provider.handle_tool_call(
             "entropicmem_remember",
             {"content": "The guest prefers meetings after lunch on tuesdays",
              "domain": "Preferences"},
         )
-        engine, err = provider._memory_engine()
-        assert err is None, err
-        with engine:
-            row = engine.db.execute(
-                "SELECT source, tags FROM facts WHERE content LIKE '%meetings after lunch%'"
+        conn = sqlite3.connect(str(provider._memory_db))
+        try:
+            row = conn.execute(
+                "SELECT source, tags FROM memories WHERE content LIKE '%meetings after lunch%'"
             ).fetchone()
+        finally:
+            conn.close()
         host.shutdown()
         assert row is not None, "guest write did not land"
         assert row[0] == "guest_tool", f"guest write source not stamped: {row[0]!r}"
         assert f"user:{GUEST}" in (row[1] or ""), f"guest write tag missing: {row[1]!r}"
 
     def test_owner_writes_not_stamped(self, make_provider, home_a):
+        import sqlite3
+
         provider, host = _provider(make_provider, home_a, OWNER)
         provider.handle_tool_call(
             "entropicmem_remember",
             {"content": "The owner prefers meetings after lunch on wednesdays",
              "domain": "Preferences"},
         )
-        engine, err = provider._memory_engine()
-        assert err is None, err
-        with engine:
-            row = engine.db.execute(
-                "SELECT source, tags FROM facts WHERE content LIKE '%wednesdays%'"
+        conn = sqlite3.connect(str(provider._memory_db))
+        try:
+            row = conn.execute(
+                "SELECT source, tags FROM memories WHERE content LIKE '%wednesdays%'"
             ).fetchone()
+        finally:
+            conn.close()
         host.shutdown()
         assert row[0] != "guest_tool", f"owner misclassified as guest: {row}"
 
@@ -159,8 +165,8 @@ class TestGuestPatchCoreRefused:
             make_provider, home_a, GUEST, core_memory_writable=True,
         )
         out = provider.handle_tool_call(
-            "entropicmem_patch_core",
-            {"target": "persona", "old_text": "## Identity",
+            "entropicmem_profile",
+            {"action": "patch", "target": "persona", "old_text": "## Identity",
              "new_text": "## Identity\nguest should not write this"},
         )
         host.shutdown()

@@ -37,7 +37,7 @@ memory:
 Tools: `entropicmem_remember`, `entropicmem_search`, `entropicmem_update`,
 `entropicmem_forget`, `entropicmem_timeline`, `entropicmem_entity`,
 `entropicmem_profile`, `entropicmem_review`, `entropicmem_stats` (the legacy
-names route through an alias map for one minor version).  
+names; the five legacy aliases were removed in 3.1.0).  
 Built-in `memory` tool writes are mirrored into the memory engine.  
 See `plugins/entropicmem/README.md`.
 

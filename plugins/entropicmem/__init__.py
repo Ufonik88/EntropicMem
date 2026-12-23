@@ -17,7 +17,8 @@ Config (~/.hermes/config.yaml):
       memory_db: ~/.hermes/entropicmem/memory.db
 
 EM-401: this package is the thin Hermes-facing shell. The provider itself lives
-in ``em/provider/provider.py`` and imports no host; everything host-shaped —
+in ``em/provider/provider.py`` (3.1.0: ``base``, ``config_mixin``, ``prefetch_mixin``,
+``lifecycle_mixin``, ``tools``) and imports no host; everything host-shaped —
 paths and config, the P0a shadow read, the context-propagating thread factory,
 the host's tool-error formatter and ``RecallStatus`` — is injected through
 ``_HermesHost``. ``em.*`` stays standard-library only; this package is the one

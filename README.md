@@ -31,9 +31,9 @@ A Hermes Agent memory provider and skill delivering a complete, standalone knowl
 | **MemoryProvider plugin** | 9 `entropicmem_*` tools and 6 lifecycle hooks wired into Hermes |
 | **MCP server** | The same nine tools over stdio for OpenBot and other MCP clients, with no network call by default (optional Sentry error reporting is off unless `SENTRY_DSN` is set) |
 
-## The v3 Line (In Development)
+## The v3 Line
 
-The storage and retrieval core is being rebuilt under `plugins/entropicmem/scripts/em/` (schema v3, typed config). It lands behind flags and v3 stores; the v2 path above is unchanged until the owner-gated cutover. What has landed so far:
+The v3 storage and retrieval core lives under `plugins/entropicmem/scripts/em/` (schema v3, typed config). Fresh Hermes installs and MCP homes are created as v3 stores; an existing v2 store is served as-is with the v2 engine and is never migrated automatically (`entropicmem memory upgrade --yes` is the explicit cutover). v3 retrieval and the async prefetch service are on by default since 3.1.0; set `ENTROPICMEM_V3_RETRIEVAL=0` to force the legacy scoring path. Key pieces:
 
 | Card | What it is |
 |------|------------|
@@ -41,14 +41,14 @@ The storage and retrieval core is being rebuilt under `plugins/entropicmem/scrip
 | **EM-212** | Plugin namespace isolation: the six shared-name engine modules moved under `em_internal/` |
 | **EM-303** | Embedding backends, async embedding jobs and the vector cache: `fastembed` / `sentence-transformers` / `openai_compat`, model identity in `meta.embedding_model`, stale-model skips surfaced in search diagnostics |
 | **EM-410** | Cron & worker: the provider runs a background `JobWorker` — gated on `jobs.run_in_primary` / `jobs.run_in_cron`, bounded by `jobs.cron_budget_s`, held off while a turn's prefetch is in flight |
-| **EM-412** | Query embedding wired into the v3 read paths behind `embeddings.enabled`: one fail-soft seam (`em/embeddings/query.py`) serves the tool search path, `PrefetchService` and the facade's flag-on recall |
+| **EM-412** | Query embedding wired into the v3 read paths behind `embeddings.enabled`: one fail-soft seam (`em/embeddings/query.py`) serves the tool search path, `PrefetchService` and the facade's v3 recall |
 
-**MCP homes already use v3.** New `entropicmem-mcp` homes (and any new install
-bootstrapped through the provider) are created as v3 stores today, with the full
-nine-tool surface from the first call. Existing Hermes stores stay on v2 until
-the owner-gated migration (`entropicmem memory upgrade --yes`).
+**New stores use v3.** New `entropicmem-mcp` homes and fresh Hermes installs are
+created as v3 stores, with the full nine-tool surface from the first call.
+Existing v2 Hermes stores stay on v2 until the explicit migration
+(`entropicmem memory upgrade --yes`).
 
-**How the query-embedding seam works (EM-412).** The provider builds one `QueryEmbedder` per session — only when `embeddings.enabled` is on and the store is v3 — and hands it to the three read sites. Every call runs the backend on a short-lived daemon thread the seam joins for at most `timeout_s`, **default 20 s** (matching `openai_compat`'s per-call socket timeout, so the local backends gain the hard bound they shipped without). A raise, a timeout or an unavailable service returns `None` and the caller serves the lexical result — hard fail-soft, so an embed can neither break nor stall a search. A call arriving while a previous embed is still running past its bound fast-fails instead of queueing behind it, so a hung backend costs one bound, not one per search. Calls are counted per session and summarized at `shutdown`, so a potentially paid backend's usage stays visible. With the flag off — or on a v2 store — no backend is selected and the served paths are byte-identical.
+**How the query-embedding seam works (EM-412).** The provider builds one `QueryEmbedder` per session — only when `embeddings.enabled` is on and the store is v3 — and hands it to the three read sites. Every call runs the backend on a short-lived daemon thread the seam joins for at most `timeout_s`, **default 20 s** (matching `openai_compat`'s per-call socket timeout, so the local backends gain the hard bound they shipped without). A raise, a timeout or an unavailable service returns `None` and the caller serves the lexical result — hard fail-soft, so an embed can neither break nor stall a search. A call arriving while a previous embed is still running past its bound fast-fails instead of queueing behind it, so a hung backend costs one bound, not one per search. Calls are counted per session and summarized at `shutdown`, so a potentially paid backend's usage stays visible. With v3 retrieval disabled (`ENTROPICMEM_V3_RETRIEVAL=0`) — or on a v2 store — no backend is selected and the served paths are byte-identical.
 
 Status and what's next: [MASTER_TODO.md](MASTER_TODO.md) and [docs/plan/REMAINING_PLAN.md](docs/plan/REMAINING_PLAN.md).
 
@@ -96,7 +96,7 @@ The agent fetches the repo, installs the skill and plugin, bootstraps the vault,
 ### Option C: `pip install` from the release wheel (engine + provider in one distribution)
 
 ```bash
-pip install https://github.com/Ufonik88/EntropicMem/releases/download/v3.0.6/entropicmem-3.0.6-py3-none-any.whl
+pip install https://github.com/Ufonik88/EntropicMem/releases/download/v3.1.0/entropicmem-3.1.0-py3-none-any.whl
 ```
 
 The wheel and the sdist are attached to every release by
@@ -144,7 +144,7 @@ brew install uv        # macOS; see uv's install page for Linux and Windows
 `https://github.com/Ufonik88/EntropicMem` → install and enable, then turn the
 server on under **Settings → MCP servers → From plugins**. The first launch
 builds the package once;
-`uvx --from "git+https://github.com/Ufonik88/EntropicMem@v3.0.6" entropicmem-mcp --version`
+`uvx --from "git+https://github.com/Ufonik88/EntropicMem@v3.1.0" entropicmem-mcp --version`
 pre-warms it. Full notes, the store location and the manual fallback:
 [docs/ORCA.md](docs/ORCA.md).
 
@@ -237,12 +237,12 @@ plugins:
 | `session_extract_pending` | `true` | Run quarantine-first extraction at session end |
 | `core_memory_enabled` | `true` | Inject Core Memory (Persona / User Profile); where is set by `core_inject_mode` |
 | `core_inject_mode` | `system_prompt` | `system_prompt`: Core Memory goes into the system prompt once and prefetch carries only a change delta; `prefetch`: legacy full block every turn |
-| `core_memory_writable` | `false` | Allow `entropicmem_profile` to modify Core Memory (legacy alias `entropicmem_patch_core`) |
+| `core_memory_writable` | `false` | Allow `entropicmem_profile` to modify Core Memory |
 | `prefetch_denied_sources` | `["auto_extracted", "test"]` | Fact source tags excluded from prefetch (add your own internal tags in config) |
 | `locale_packs` | `[]` | Opt-in region-specific PII patterns (e.g. `["za"]`); empty scans the generic patterns only |
 | `owner_user_ids` | `[]` | Gateway `user_id`s that own this profile; any other user runs in guest mode (no `sensitive`/`secret` facts, no `guest_hidden_domains`). Empty = shared pool with a one-time warning. Interim guard, not full per-user isolation |
 | `guest_hidden_domains` | `["People", "Finance"]` | Domains never prefetched for guest users |
-| `allow_agent_consolidate` | `false` | Previously let the `entropicmem_consolidate` tool archive for real; the tool path previews only now (`entropicmem_review` → `consolidate_preview`), so the real consolidate stays CLI-only (`entropicmem consolidate --confirm`) |
+| `allow_agent_consolidate` | `false` | Previously let the removed legacy consolidate tool archive for real; the tool path previews only now (`entropicmem_review` → `consolidate_preview`), so the real consolidate stays CLI-only (`entropicmem consolidate --confirm`) |
 | `mirror.background_review` | `false` | Also mirror built-in `memory` writes whose origin is `background_review` |
 | `decay_enabled` | `true` | Temporal decay scoring in recall |
 | `decay_half_life_days` | `90` | Half-life for memory decay |
@@ -272,7 +272,7 @@ Five cooperating layers, full model in [docs/MEMORY_MODEL.md](docs/MEMORY_MODEL.
 | **Index** | `~/.hermes/entropicmem/index.db` | Vault FTS5 + graph edges for retrieval |
 | **Graph** | `export/graph.html` | D3 galaxy visualizer |
 
-**Explainable recall:** every `recall()`, `recall_with_relevance()`, and `recall_hybrid()` hit carries a `why_retrieved` field, a deterministic list of reason tokens (`exact`, `fts`, `vector`, `recency`, `importance`, `triple`, `domain`; the LIKE fallback path also reports `fts`) so you can audit why a fact surfaced. The `entropicmem_search` tool exposes it in its JSON output (`why`; the legacy `why_retrieved` key and the `entropicmem_recall` alias name are kept for one minor version).
+**Explainable recall:** every `recall()`, `recall_with_relevance()`, and `recall_hybrid()` hit carries a `why_retrieved` field, a deterministic list of reason tokens (`exact`, `fts`, `vector`, `recency`, `importance`, `triple`, `domain`; the LIKE fallback path also reports `fts`) so you can audit why a fact surfaced. The `entropicmem_search` tool exposes it in its JSON output (`why`; the v2-shaped `why_retrieved` key is still emitted for compatibility).
 
 **Recall benchmark:** run `PYTHONPATH="plugins/entropicmem/scripts" python3 benchmarks/run_recall_bench.py` to measure `precision@5` and `MRR` against a frozen 98-fact corpus with 20 probes. CI enforces a floor (`precision@5 >= 0.50`, `MRR >= 0.50`).
 
@@ -301,7 +301,7 @@ memory:
   provider: entropicmem
 ```
 
-- **Interactive tools (nine):** `entropicmem_remember`, `entropicmem_search`, `entropicmem_update`, `entropicmem_forget`, `entropicmem_timeline`, `entropicmem_entity`, `entropicmem_profile`, `entropicmem_review`, `entropicmem_stats`, plus the built-in `memory` tool. The legacy names (`entropicmem_recall`, `entropicmem_query`, `entropicmem_patch_core`, `entropicmem_get`, `entropicmem_consolidate`) route through an alias map for one minor version and report `deprecated_tool` in their responses.
+- **Interactive tools (nine):** `entropicmem_remember`, `entropicmem_search`, `entropicmem_update`, `entropicmem_forget`, `entropicmem_timeline`, `entropicmem_entity`, `entropicmem_profile`, `entropicmem_review`, `entropicmem_stats`, plus the built-in `memory` tool. The legacy tool names (`entropicmem_recall`, `entropicmem_query`, `entropicmem_patch_core`, `entropicmem_get`, `entropicmem_consolidate`) were removed in 3.1.0; calling one answers `Unknown tool`. Use the nine names above.
 - **Prefetch injection:** relevant facts are prefetched into `<memory-context>` each turn. These are system-injected context, not user input.
 - **Lifecycle hooks (6):** `on_memory_write` mirrors built-in `memory` tool writes into the engine; `on_session_switch` tracks session state and resets caches — a rewound switch (host `/undo`) queues a `retract_turns` job that soft-deletes the undone turn's turn-stamped memories (restorable through `entropicmem_review`); `on_session_end` writes an extractive session digest episode (idempotent per session) and runs quarantine-first extraction; `on_turn_start` flushes a partial digest every N turns for always-on sessions; `on_pre_compress` checkpoints a standing-constraints digest before context compression (fail-closed checkpoint API v2); `on_delegation` records a redacted delegation episode and, on v3 stores, queues extraction over it with a 0.6 confidence cap. Config under `plugins.entropicmem` (`session_end_capture`, `turn_cadence_flush_turns`, `turn_cadence_min_interval_sec`, `session_extract_pending`), see [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 - **Cron:** Hermes cron runs execute with memory writes disabled; persist durable facts through the CLI or the MemoryEngine API (deterministic, no LLM), never through interactive memory tools.
@@ -313,9 +313,9 @@ OpenBot connects over a local MCP stdio server that exposes the same nine
 `entropicmem_*` tools. Nothing leaves the computer, and no key is needed:
 
 ```bash
-pipx install https://github.com/Ufonik88/EntropicMem/releases/download/v3.0.6/entropicmem-3.0.6-py3-none-any.whl
+pipx install https://github.com/Ufonik88/EntropicMem/releases/download/v3.1.0/entropicmem-3.1.0-py3-none-any.whl
 # or, with git on the machine:
-pipx install "git+https://github.com/Ufonik88/EntropicMem@v3.0.6"
+pipx install "git+https://github.com/Ufonik88/EntropicMem@v3.1.0"
 ```
 
 Then, in OpenBot: **Settings → MCP servers → Connect to a custom MCP**. Name it
@@ -363,11 +363,11 @@ Also: the shared publish store lives at `$HERMES_HOME/entropicmem-shared/` (the 
 
 ## Known Limitations
 
-Each bullet names the store it applies to. The **v2 engine** is what the live store runs until the owner's cutover; the **v3 engine** (`em/`) serves a migrated store. The v2-engine items are pinned by strict `xfail` tests in `tests/regressions/test_findings_v27.py`, which will start failing (xpass) once each is fixed.
+Each bullet names the store it applies to. The **v2 engine** serves existing v2 stores until they are migrated; the **v3 engine** (`em/`) serves fresh installs and migrated stores. The v2-engine items are pinned by strict `xfail` tests in `tests/regressions/test_findings_v27.py`, which will start failing (xpass) once each is fixed.
 
-- **Synonym / paraphrase recall (both stores, unless embeddings are enabled).** Retrieval is lexical (FTS5) unless an embedding backend is installed and enabled (`embeddings.enabled: true`). A query that shares no words with the stored fact ("what city am I based in?" against "The user lives in Cape Town") returns nothing. The v3 retrieval line has semantic fusion, but the flag is off by default and no backend is configured on the live host, so recall is lexical in practice.
-- **Per-user isolation (v2 engine only).** On v2, `owner_user_ids` is an interim owner/guest guard and every user of a profile shares one memory pool. The v3 engine scopes every row by profile/user/chat under the §3.5 read rule (F-004 resolved on the v3 line, 2026-10-17); the live store stays v2 until the cutover.
-- **Prefetch is synchronous (v2 engine, and v3 by default).** On v2, `queue_prefetch` is a no-op and prefetch runs inline on the caller. On v3 an async prefetch service exists but only behind `ENTROPICMEM_V3_RETRIEVAL=1` (off by default), and the candidate pool it computes is not consumed by the provider yet - only its topic state is.
+- **Synonym / paraphrase recall (both stores, unless embeddings are enabled).** Retrieval is lexical (FTS5) unless an embedding backend is installed and enabled (`embeddings.enabled: true`). A query that shares no words with the stored fact ("what city am I based in?" against "The user lives in Cape Town") returns nothing. The v3 retrieval line has semantic fusion and is on by default since 3.1.0, but no embedding backend is installed by default, so recall is lexical in practice.
+- **Per-user isolation (v2 engine only).** On v2, `owner_user_ids` is an interim owner/guest guard and every user of a profile shares one memory pool. The v3 engine scopes every row by profile/user/chat under the §3.5 read rule (F-004 resolved on the v3 line, 2026-10-17); migrate a v2 store to get that isolation.
+- **Prefetch (v2 vs v3).** On v2, `queue_prefetch` is a no-op and prefetch runs inline on the caller. On v3 the prefetch service is used by default since 3.1.0 (`ENTROPICMEM_V3_RETRIEVAL=0` returns to the legacy path); the candidate pool it computes is not consumed by the provider yet - only its topic state is.
 - **Episodes are stored but not recalled (v2 engine only).** Session digests land in the timeline, but v2 `recall()` does not surface them. The v3 retrieval line has an episodic candidate generator, so episodes reach recall there.
 - **Validator warnings (both).** `hermes plugins validate` prints two "declared but not registered" warnings for `provides_tools`/`provides_hooks`. They are kept on purpose: the Hermes catalog review verifies the plugin against those lists, and the warnings come from the validator not seeing tools a MemoryProvider exposes through `get_tool_schemas()`.
 

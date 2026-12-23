@@ -14,13 +14,16 @@ Hermes provider  plugins/entropicmem/__init__.py   <- thin host shell since EM-4
         |         the tree is shared with the standalone CLI (em/cli/parser.py)
         |
         v
-em.provider     provider.py: the provider class (hooks; composes tools.py's
-                ToolHandlers) over ProviderHost, the injected host seam; hooks.py:
-                fail_soft + budgets; tools.py: the tool schemas + handlers
-                (EM-404: the nine-tool v3 surface of Appendix B, the legacy alias
-                map, and §4.4 argument validation via em.util/jsonschema_lite.py);
-                EM-405's lifecycle in provider.py (on_delegation, the rewound-turn
-                retraction enqueue, the per-session turn index, stamped writes);
+em.provider     provider.py: EntropicMemProvider (the §4.1 hook surface) composed
+                from base.py's ProviderHost/SMART_CONTEXT_DEFAULTS, tools.py's
+                ToolHandlers (the nine-tool v3 surface of Appendix B and §4.4
+                validation via em.util/jsonschema_lite.py; 3.1.0 removed the
+                legacy alias map), config_mixin.py (typed config/schema/identity),
+                prefetch_mixin.py (prefetch/cache/service seams) and
+                lifecycle_mixin.py (hooks, writes, windows, locks, jobs, engine
+                selection); hooks.py: fail_soft + budgets; EM-405's on_delegation,
+                the rewound-turn retraction enqueue, the per-session turn index and
+                stamped writes;
                 EM-407: initialize builds one GateConfig/RankWeights from the
                 typed config and the call sites pass them into retrieve();
                 EM-409: system_prompt_block renders Appendix D's policy text
@@ -30,21 +33,25 @@ em.provider     provider.py: the provider class (hooks; composes tools.py's
                 builder; EM-412: the provider builds one fail-soft QueryEmbedder
                 (em/embeddings/query.py) when embeddings.enabled is on and the
                 store is v3, passes query_vector/embedding_model into retrieve
-                at the tool search path, PrefetchService and the facade's
-                flag-on recall, and queues the model-switch embed_backfill;
-                render.py
+                at the tool search path, PrefetchService and the facade's v3
+                recall, and queues the model-switch embed_backfill; render.py;
+                cli.py's commands live in em/cli/{common,commands_vault,
+                commands_memory,commands_ops}.py with entropicmem.py the thin
+                entrypoint/dispatch/re-export layer (3.1.0 split)
         |
         v
 em.facade  (EM-211)       contract.py: the exact API + behaviours the provider relies on
         |                 engine.py: V3Engine, the whole LegacyEngine API over em.store.
-        |                   Its read half has a second, flag-gated mode (P0b): with
-        |                   ENTROPICMEM_V3_RETRIEVAL=1 it serves em.retrieval's pipeline
-        |                   instead of the v2 scoring it otherwise borrows; unset is
-        |                   byte-identical to pre-P0b (golden-pinned).
-        |                 select.py: which engine a store needs, by user_version
-        |                   (the PROVIDER and the CLI both select it — Chunks 9, 10.
-        |                    A chunk leaves it alone unless it is a release; the
-        |                    cutover is the owner's act.)
+        |                   Its read half has a second mode (P0b): since 3.1.0 it
+        |                   serves em.retrieval's pipeline by default; an explicit
+        |                   false ENTROPICMEM_V3_RETRIEVAL (0/false/off/no/empty)
+        |                   keeps the v2 scoring, byte-identical to pre-P0b
+        |                   (golden-pinned).
+        |                 select.py: which engine a store needs, by user_version.
+        |                   The provider passes create_v3=True so a fresh Hermes
+        |                   store is created as v3; an existing v2 store is served
+        |                   as-is and never migrated by opening it (the cutover is
+        |                   the owner's explicit `memory upgrade --yes` act).
         v
 em.formation              entity_linker.py (EM-208): turns memories into graph links
 em.ingest (EM-607)       html_text.py: stdlib HTML -> text (chrome dropped, headings
@@ -67,7 +74,7 @@ em.retrieval (S3)        query.py: AnalyzedQuery + analyze() — EM-301's text
                           abstention gate, the collapse and MMR; pipeline.py:
                           retrieve() — the one shared sequence, called by the v3
                           eval adapter, the shadow read (P0a) and the facade's
-                          flag-gated read half (P0b); EM-303 is closed:
+                          default-on read half (P0b); EM-303 is closed:
                           candidates.vector searches stored vectors, MMR uses
                           them when present, em.embeddings holds the backends,
                           embed jobs and the snapshot cache; the
@@ -325,7 +332,7 @@ These are decisions the writes chunk made that are not obvious from the signatur
   `em.jobs.BUILT_FORMATION_HANDLERS` is empty until EM-502 registers the
   handler and its caps decide the flip.
 - **The `hermes entropicmem …` CLI mount: landed as EM-408 (`def39cc`, branch-first; 11/11 check-runs green on the exact SHA).** The standalone CLI's argparse tree moved to **`em/cli/parser.py`** (`add_commands(parser, *, dest="command")` + `build_parser()`; argparse-only, so `--help` stays the stdlib-only contract the drift guard reads), and `scripts/entropicmem.py` keeps every `cmd_*` handler behind `dispatch(args, *, dest="command", parser=None)`. **The host mount is `plugins/entropicmem/cli.py`**: the host imports exactly that file (as `_hermes_user_memory.entropicmem.cli`, synthetic parents, only while `memory.provider: entropicmem`), calls `register_cli(subparser)` and wires `entropicmem_command` as the `func`. **The mount must not reuse `dest="command"`** — the host's top-level subparsers own it and `hermes_cli/main.py` reads `args.command` after parsing — so the mount parses into `entropicmem_command`; the no-clobber is pinned by test. The shared tree gained the top-level `stats` shortcut (`memory stats`'s handler) — the card AC's `hermes entropicmem stats` — so both entry points serve it and the documented command count moves 35→36. 7 new tests (`tests/unit/test_em408_cli_mount.py`; its host-static pin skips in CI, 3→4); 7 mutation checks all red.
-- **The system prompt: Appendix D's policy text + Core within `core.token_budget` — landed as EM-409 (`a472748`, branch-first; 11/11 check-runs green on the exact SHA).** `system_prompt_block()` drops the ad-hoc `# EntropicMem (active)` base: it renders **Appendix D's policy text** (§4.5) word for word (the plan's mid-sentence wraps as single-line bullets), and **its tool-name bullets render only for the tools actually registered** — the builder reads `self.get_tool_schemas()`, the remember/update bullets follow their tools, and the search-the-past bullet names whichever of `entropicmem_search`/`entropicmem_timeline` is present and drops entirely when neither is. The owed alias rewrite lands here: the prompt names the new nine and no longer mentions `entropicmem_recall`/`entropicmem_query` (the aliases themselves still route for one minor version). The Core pair renders **within `core.token_budget`** (§4.3, default 800; `budget × 4` chars against §3.6's `ceil(len/4)` estimator), the cap in `_core_memory_block()` — one budget for the system prompt, the legacy full-block prefetch mode, the changed-core delta and its baseline hash; the hardcoded `[:2800]` slice is gone. 8 new tests (`tests/unit/test_em409_system_prompt.py`); 8 mutation checks all red; `test_core_inject`'s cap test and the two byte-identity goldens repointed, each the changed surface's own claim.
+- **The system prompt: Appendix D's policy text + Core within `core.token_budget` — landed as EM-409 (`a472748`, branch-first; 11/11 check-runs green on the exact SHA).** `system_prompt_block()` drops the ad-hoc `# EntropicMem (active)` base: it renders **Appendix D's policy text** (§4.5) word for word (the plan's mid-sentence wraps as single-line bullets), and **its tool-name bullets render only for the tools actually registered** — the builder reads `self.get_tool_schemas()`, the remember/update bullets follow their tools, and the search-the-past bullet names whichever of `entropicmem_search`/`entropicmem_timeline` is present and drops entirely when neither is. The owed alias rewrite lands here: the prompt names the new nine and no longer mentions `entropicmem_recall`/`entropicmem_query` (those aliases were removed altogether in 3.1.0). The Core pair renders **within `core.token_budget`** (§4.3, default 800; `budget × 4` chars against §3.6's `ceil(len/4)` estimator), the cap in `_core_memory_block()` — one budget for the system prompt, the legacy full-block prefetch mode, the changed-core delta and its baseline hash; the hardcoded `[:2800]` slice is gone. 8 new tests (`tests/unit/test_em409_system_prompt.py`); 8 mutation checks all red; `test_core_inject`'s cap test and the two byte-identity goldens repointed, each the changed surface's own claim.
 - **Cron & worker: the provider runs the `JobWorker` — landed as EM-410 (`874b3d4`, branch-first; 11/11 check-runs green on the exact SHA).** `initialize` starts the background worker on v3 stores — primary when `jobs.run_in_primary`, cron when `jobs.run_in_cron` bounded by a `jobs.cron_budget_s` timer, none in subagent/flush — with the handler set from the shared `em/jobs/registry.py` builder (`KNOWN_JOB_TYPES`; the `worker run` CLI delegates to it, so the two cannot drift; the formation types stay absent until EM-502). Concurrency is 1 by construction (one daemon thread, one job per claim — the card's `jobs.max_concurrent=1`), and `JobWorker.run(…, gate=)` holds off claiming while the provider's shared `_prefetch_in_flight` event is raised across the whole `prefetch()` call and cleared in a `finally` (a raising service clears it too). A missing store file starts nothing and leaves the `_v3_store()` probe cache unpinned (the EM-405 probe hazard); `shutdown` stops the worker before any store it holds closes. 17 new tests; 13 mutation checks all red.
 - **§3.5's `visibility` half is implemented (Chunk 13) — write stamp *and* read guard, agent-proposed and internal only.** Two row conditions, one definition: `em.store.types.row_is_owner_only` returns True for a `sensitive`/`secret` tier **or** for a *profile-wide* row (`scope_user=''`) stamped `visibility='user'`; `_in_scope` and `candidates.scope_sql` both call it, and the chat dimension goes through `chat_in_scope` the same way. The write side derives `MemoryDraft.visibility` from the scope (`'profile'` profile-wide, `'user'` otherwise, explicit preserved) — **and the direction matters**: the read clause alone would have hidden every profile-wide memory from non-owners. **Reversible: no migration, no rewrite of existing rows**, so a code revert is the whole story; rows written while it is live keep their stamp, which is why a revert restores future behaviour rather than history. It is in no release and needs the owner's explicit approval before one. **`MemoryStore.list` deliberately keeps `scope_user=?` exact** — a scoped caller can only receive rows already scoped to them, so the profile-wide rules govern rows it cannot return; that is why the Chunk 7.2 note is not a leak. See the `## Recorded deviations` note on publication below.
 - **§3.5's chat half now lives in one place (Chunk 11, EM-302).** `scope_chat IN (<chat>, '')` was already emitted by `MemoryStore.list` but not by the row predicate `_in_scope`. `em.store.types.chat_in_scope` is now the single decision, called by `_in_scope` and rendered into SQL by `scope_sql`; a no-op while `scope.chat` is empty (every caller today). The scope cross-check matrix includes chat rows, so the two forms cannot drift again.
@@ -337,8 +344,9 @@ These are decisions the writes chunk made that are not obvious from the signatur
   the query embedding exists in the **eval adapter** (when a suite allows
   embeddings) and, since **EM-412** (`637a269`, 2026-10-16), in the provider
   behind `embeddings.enabled` — a fail-soft `QueryEmbedder` seam wired at the
-  tool search path, `PrefetchService` and the facade's flag-on recall (the open
-  gap recorded 2026-10-15, closed; flag off ⇒ no embed call, byte-identical).
+  tool search path, `PrefetchService` and the facade's v3 recall (the open
+  gap recorded 2026-10-15, closed; with v3 retrieval disabled or on v2 ⇒ no
+  embed call, byte-identical).
   `em/retrieval/__init__.py` records it.
 - **§3.6's IDF cache has no key, and its cache key is the reason (EM-301).** §3.6
   says the IDF table is "cached per `write_generation`". **Nothing in the store
@@ -365,19 +373,20 @@ These are decisions the writes chunk made that are not obvious from the signatur
   when a query vector and a model were given,
   `mmr` gets a cosine-then-Jaccard pairwise similarity (negative cosine clamped
   to 0); without them it is the token-Jaccard fallback as before.
-- **P0b: the facade's read half has a flag-gated S3 mode (Chunk 18).**
-  `V3Engine.recall_with_relevance` serves v2's borrowed scoring with
-  `ENTROPICMEM_V3_RETRIEVAL` unset (**the default**; byte-identical to pre-P0b,
-  golden-pinned) and `em.retrieval.pipeline.retrieve` — **with the gate** — when it
-  is strictly `"1"`. The mapping back to v2 `StoredFact`s is deliberately narrow:
+- **P0b: the facade's read half serves S3 by default (Chunk 18; default flipped in 3.1.0).**
+  `V3Engine.recall_with_relevance` serves `em.retrieval.pipeline.retrieve` — **with
+  the gate** — unless `ENTROPICMEM_V3_RETRIEVAL` is explicitly a false value
+  (`0`, `false`, `off`, `no`, or the empty string). The explicit-off path serves
+  v2's borrowed scoring, byte-identical to pre-P0b and golden-pinned. The mapping
+  back to v2 `StoredFact`s is deliberately narrow:
   **memories only** (an episode ranking has no v2 fact shape, and §3.6's render is
   EM-307's; episodes are a recorded omission from served prefetch), `legacy_id` as
   the id so dedup/`touch` keep resolving, `fusion.legacy_tokens` as the flat
   `why_retrieved`, and v2's `min_relevance`/decay/evergreen knobs are **not**
   applied over the gate's support test/`min_score` (`domain` is a post-filter). No
   renderer is added: the provider's `_format_block` prints the mapped facts
-  unchanged. On a v2 store the flag cannot exist — selection is by `user_version`.
-  The flag's default (or a config key) is a later, owner-facing decision.
+  unchanged. On a v2 store the switch cannot exist — selection is by
+  `user_version`.
 - **P0b found and fixed the gate's `kind='constraint'` bypass (Chunk 18).** The
   pinned generator surfaces `pinned=1` **or** `kind='constraint'` rows, and §3.6's
   generator table says its hits bypass the gate; `gate.load_rows` read only the
@@ -408,9 +417,9 @@ These are decisions the writes chunk made that are not obvious from the signatur
   full-id bullets. **Merged to `main` (`7d6a22e`)**; switching those two is a
   separate, measured change.
 - **`why_retrieved_tokens` reaches a read path only in P0b's on mode (EM-304).**
-  §3.6 keeps the legacy flat token list for one minor version.
-  `fusion.legacy_tokens()` converts a `Ranking`, and the facade's flag-gated path
-  uses it; giving the v2 scoring path the same flat form is the provider's card.
+  §3.6 keeps the legacy flat token list for compatibility.
+  `fusion.legacy_tokens()` converts a `Ranking`, and the facade's v3 path uses
+  it; giving the v2 scoring path the same flat form is the provider's card.
 - **§3.6's `query_rewrite` hook is not wired (EM-301).** §3.6 makes it optional and
   background-only ("never blocking `prefetch`"). The config side now exists —
   `prefetch.query_rewrite` is a typed leaf (default `"none"`) — but there is

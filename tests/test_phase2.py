@@ -158,7 +158,8 @@ class TestRememberForget:
         vp, ip = seeded_vault
         r = _run("remember", "Test durable fact about memory systems",
                  "--domain", "Infrastructure",
-                 ENTROPICMEM_VAULT_PATH=str(vp), ENTROPICMEM_INDEX_DB=str(ip))
+                 ENTROPICMEM_VAULT_PATH=str(vp), ENTROPICMEM_INDEX_DB=str(ip),
+                 ENTROPICMEM_MEMORY_DB=str(vp.parent / "memory.db"))
         assert r.returncode == 0
         assert "Remembered:" in r.stdout
         eid_line = [line for line in r.stdout.split("\n") if "Remembered:" in line][0]
@@ -166,15 +167,18 @@ class TestRememberForget:
 
     def test_remember_forget_roundtrip(self, seeded_vault):
         vp, ip = seeded_vault
+        mp = vp.parent / "memory.db"
         r = _run("remember", "Temporary fact to delete",
                  "--domain", "Infrastructure",
-                 ENTROPICMEM_VAULT_PATH=str(vp), ENTROPICMEM_INDEX_DB=str(ip))
+                 ENTROPICMEM_VAULT_PATH=str(vp), ENTROPICMEM_INDEX_DB=str(ip),
+                 ENTROPICMEM_MEMORY_DB=str(mp))
         assert r.returncode == 0
         eid_line = [line for line in r.stdout.split("\n") if "Remembered:" in line][0]
         eid = eid_line.split(":")[1].strip()
 
         r2 = _run("forget", "--confirm", eid,
-                  ENTROPICMEM_VAULT_PATH=str(vp), ENTROPICMEM_INDEX_DB=str(ip))
+                  ENTROPICMEM_VAULT_PATH=str(vp), ENTROPICMEM_INDEX_DB=str(ip),
+                  ENTROPICMEM_MEMORY_DB=str(mp))
         assert r2.returncode == 0
         assert "Forgot" in r2.stdout
 

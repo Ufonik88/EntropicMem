@@ -961,6 +961,11 @@ def test_forget_removes_the_text_from_the_live_store(tmp_path):
     db = home / "memory.db"
     # A v2 store: forget is a hard delete, so the only remaining copies may be
     # the backups directory or version/audit history, both excluded below.
+    # (3.1.0: a *fresh* Hermes store is v3, so this v2 seam creates the store
+    # up front; v3 forget is a status tombstone and is covered separately.)
+    from memory_engine import MemoryEngine
+
+    MemoryEngine(db, profile_id="default").close()
     provider = EntropicMemProvider(
         config={
             "vault_path": str(vault),

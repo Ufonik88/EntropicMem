@@ -28,6 +28,9 @@ from em.facade import contract  # noqa: E402
 PROVIDER_FILES = (
     SCRIPTS / "em" / "provider" / "provider.py",
     SCRIPTS / "em" / "provider" / "tools.py",
+    SCRIPTS / "em" / "provider" / "config_mixin.py",
+    SCRIPTS / "em" / "provider" / "prefetch_mixin.py",
+    SCRIPTS / "em" / "provider" / "lifecycle_mixin.py",
 )
 
 

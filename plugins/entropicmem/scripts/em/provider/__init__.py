@@ -1,12 +1,11 @@
 """Hermes provider package (S4).
 
-EM-307 lands the renderer here (``render.py``); EM-401 slice 1 lands the hook
-skeleton: ``hooks.py`` (``fail_soft``, the §4.1 budgets and the per-hook
-metrics), ``state.py`` (the per-session ``ProviderState``) and ``provider.py``
-(the §4.1 surface table the harness drives and the contract test audits).
-The ScopeContext (EM-402), the PrefetchService (EM-403) and the provider class
-itself are still to come — the class stays in ``plugins/entropicmem/__init__.py``
-until the move is its own reviewed chunk.
+``render.py`` holds the renderer, ``hooks.py`` the ``fail_soft`` wrapper and
+budgets, ``state.py`` the per-session ``ProviderState``, and ``provider.py`` the
+§4.1 surface table plus ``EntropicMemProvider``. 3.1.0 split the implementation
+by responsibility: ``base.py`` (``ProviderHost``/defaults), ``config_mixin.py``,
+``prefetch_mixin.py``, ``lifecycle_mixin.py`` and ``tools.py`` (the nine-tool
+surface); ``provider.py`` composes them and re-exports the public names.
 
 Stdlib-only, like the rest of ``em``: nothing here imports the Hermes host
 or reads ``em/config.py``.

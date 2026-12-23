@@ -3,7 +3,7 @@
 One test (group) per fix:
  1. agent_context write-gating — subagent/cron/flush turns never write durable memory
  2. plugin.yaml declares exactly what register() wires (7 tools + 5 lifecycle hooks)
- 3. injection-screening of prefetch/_format_block and entropicmem_recall/get payloads
+ 3. injection-screening of prefetch/_format_block and entropicmem_search payloads
  4. is_available() honors HERMES_HOME (no hardcoded ~/.hermes)
  5. pre_compress_checkpoint_api_version = 2 + fail-closed on_pre_compress
  6. one shared vault resolver (OBSIDIAN_VAULT_PATH + Documents fallback dropped)
@@ -31,7 +31,6 @@ from plugins.entropicmem import (  # noqa: E402
 )
 
 import em_internal.vault as vault_mod  # noqa: E402
-import memory_engine  # noqa: E402
 from memory_engine import MemoryEngine, StoredFact  # noqa: E402
 
 SMART_CONTEXT_DEFAULTS = plugin_mod.SMART_CONTEXT_DEFAULTS
@@ -116,6 +115,8 @@ def test_non_primary_contexts_skip_all_write_paths(tmp_path, context):
 
 
 def test_primary_context_still_writes(tmp_path):
+    import sqlite3
+
     prov = EntropicMemMemoryProvider()
     prov.initialize("sess-hardening", hermes_home=str(tmp_path), agent_context="primary")
     assert prov._writes_allowed() is True
@@ -127,8 +128,14 @@ def test_primary_context_still_writes(tmp_path):
     prov.on_memory_write("add", "memory", "durable fact for hardening test")
     assert Path(prov._memory_db).exists()
     assert str(prov._memory_db).startswith(str(tmp_path))  # never the live DB
-    with MemoryEngine(Path(prov._memory_db)) as eng:
-        assert eng.recall("durable fact hardening")
+    conn = sqlite3.connect(str(prov._memory_db))
+    try:
+        rows = conn.execute(
+            "SELECT content FROM memories WHERE content LIKE '%durable fact for hardening%'"
+        ).fetchall()
+    finally:
+        conn.close()
+    assert rows, "the mirrored write did not land on the fresh v3 store"
 
 
 def test_missing_agent_context_defaults_to_primary():
@@ -283,28 +290,39 @@ def test_pre_compress_checkpoint_api_version_is_2():
 
 
 def test_pre_compress_returns_only_after_durable_checkpoint(tmp_path):
+    import sqlite3
+
     prov = _make_provider(tmp_path)
     msgs = [{"role": "user", "content": "Never push to main without CI."}]
     out = prov.on_pre_compress(msgs)
     assert "never push to main" in out.lower()
-    # the checkpoint episode exists BEFORE the string shipped
-    with MemoryEngine(tmp_path / "memory.db") as eng:
-        rows = eng.db.execute(
-            "SELECT episode_id FROM episodes WHERE source = 'pre_compress'"
+    # the checkpoint episode exists BEFORE the string shipped (fresh Hermes
+    # stores are v3 in 3.1.0; episodes carry kind='precompress')
+    conn = sqlite3.connect(str(tmp_path / "memory.db"))
+    try:
+        rows = conn.execute(
+            "SELECT legacy_id FROM episodes WHERE kind = 'precompress'"
         ).fetchall()
-    assert [r["episode_id"] for r in rows] == ["ep_precomp_sess-hardening"]
+        chunks = conn.execute("SELECT COUNT(*) FROM transcript_chunks").fetchone()[0]
+    finally:
+        conn.close()
+    assert len(rows) == 1 and (rows[0][0] or "").startswith("ep_precomp_sess-hardening_")
+    assert chunks == 1
 
 
 def test_pre_compress_fails_closed_when_checkpoint_persist_fails(tmp_path, monkeypatch):
+    from em.facade.engine import V3Engine
+
     prov = _make_provider(tmp_path)
 
     def _boom(self, *args, **kwargs):
         raise RuntimeError("db gone")
 
-    monkeypatch.setattr(memory_engine.MemoryEngine, "add_episode", _boom)
+    monkeypatch.setattr(V3Engine, "archive_pre_compress", _boom)
     msgs = [{"role": "user", "content": "Never push to main without CI."}]
-    with pytest.raises(RuntimeError):
-        prov.on_pre_compress(msgs)
+    # v3's checkpoint contract: best-effort returns "" without claiming a
+    # checkpoint; require_checkpoint=True propagates the failure.
+    assert prov.on_pre_compress(msgs) == ""
     with pytest.raises(RuntimeError):
         prov.on_pre_compress(msgs, require_checkpoint=True)
 

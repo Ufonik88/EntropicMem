@@ -201,7 +201,7 @@ def _transcript(provider: EntropicMemMemoryProvider, query: str = QUERY) -> dict
 
 
 @pytest.fixture(autouse=True)
-def _flag_off_by_default(monkeypatch):
+def _clean_retrieval_flag(monkeypatch):
     monkeypatch.delenv(V3_RETRIEVAL_ENV, raising=False)
 
 
@@ -302,8 +302,10 @@ def test_a_v3_store_with_the_flag_on_serves_through_the_service(tmp_path, monkey
 
 
 def test_a_v3_store_with_the_flag_off_keeps_the_existing_path(tmp_path, monkeypatch):
-    """The P0b-off shape: v2's bullets, no service call, and the service still
-    exists (so ``metrics()`` works) — the first half's construction behaviour."""
+    """The explicit-off shape: v2's bullets, no service call, and the service
+    still exists (so ``metrics()`` works) — the first half's construction
+    behaviour."""
+    monkeypatch.setenv(V3_RETRIEVAL_ENV, "0")
     db = _v3_db(tmp_path)
     provider = _provider(tmp_path, db)
 
@@ -452,6 +454,30 @@ def test_shutdown_closes_the_service_and_the_store(tmp_path, monkeypatch):
     assert service.precompute_stats["precompute_rejected_after_close"] == 1
 
 
+def test_the_default_provider_spawn_is_joinable_and_service_close_joins_it(tmp_path):
+    """The prefetch service captures the provider's ``_spawn`` seam and joins
+    the returned worker on close. The default seam must return a startable,
+    joinable thread — otherwise close skips the join and the worker can still
+    be closing its SQLite connection when the provider closes the store
+    (observed as a CPython 3.10 segfault once v3 retrieval became default-on)."""
+    provider = _provider(tmp_path, _v3_db(tmp_path), real_spawn=False)
+    provider.prefetch(QUERY)
+    service = provider._ensure_prefetch_service()
+    worker = service._worker_thread
+    assert worker is not None and hasattr(worker, "join"), (
+        "provider._spawn must return the started thread so PrefetchService can join it"
+    )
+    # The service owns its connections; the provider's Store registry must not
+    # hold them, or a late-closing worker could race Store.close() on the same
+    # sqlite3 connection.
+    store_conns = provider._prefetch_store._all_conns
+    assert service._worker_conn is not None
+    assert service._worker_conn not in store_conns
+    assert service._conn is not None and service._conn not in store_conns
+    provider.shutdown()
+    assert not worker.is_alive(), "shutdown must join the prefetch worker"
+
+
 def test_a_clean_shutdown_does_not_wait_out_the_join_timeout(tmp_path, monkeypatch):
     """The wiring puts a service on every v3 session's shutdown path, so a close
     that always burned the 2 s join timeout (sentinel posted *after* the join —
@@ -479,7 +505,8 @@ def test_a_clean_shutdown_does_not_wait_out_the_join_timeout(tmp_path, monkeypat
 # --- the enqueue gate (flag off / flag on) -----------------------------------
 
 
-def test_queue_prefetch_enqueues_nothing_on_a_v3_store_with_the_flag_off(tmp_path):
+def test_queue_prefetch_enqueues_nothing_on_a_v3_store_with_the_flag_off(tmp_path, monkeypatch):
+    monkeypatch.setenv(V3_RETRIEVAL_ENV, "0")
     provider = _provider(tmp_path, _v3_db(tmp_path))
     try:
         provider.queue_prefetch(QUERY)

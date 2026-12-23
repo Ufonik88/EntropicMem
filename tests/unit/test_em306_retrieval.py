@@ -32,6 +32,12 @@ SESSION = "em306-session"
 DEFAULT_MODEL = "BAAI/bge-small-en-v1.5"
 
 
+def _start_thread(target, name):
+    thread = threading.Thread(target=target, name=name, daemon=True)
+    thread.start()
+    return thread
+
+
 def _home_config(tmp_path: Path, *, memory_db: Path, embeddings=None, jobs=None) -> None:
     path = tmp_path / "entropicmem" / "config.json"
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -372,7 +378,7 @@ def test_prefetch_dedup_is_per_session_and_scope(tmp_path):
     store, scope, mid = _prefetch_store(tmp_path)
     service = PrefetchService(
         connect=store.reader,
-        spawn_thread=lambda target, name: threading.Thread(target=target, name=name, daemon=True).start(),
+        spawn_thread=lambda target, name: _start_thread(target, name),
         retrieve=_fixed_retrieval(mid),
         token_budget=4000,
     )

@@ -150,26 +150,39 @@ class TestPendingTtlPurge:
         assert new_id in left
 
     def test_session_end_auto_prunes(self, make_provider, home_a):
+        import sqlite3
+
         from fake_host import FakeHost
 
         provider = make_provider()
         host = FakeHost(provider, hermes_home=home_a, agent_identity="homeA")
         host.start()
-        provider.handle_tool_call(
-            "entropicmem_quarantine",
-            {"content": "old quarantined candidate about the blue car", "domain": "Work"},
-        ) if any(
-            t["name"] == "entropicmem_quarantine" for t in provider.get_tool_schemas()
-        ) else None
-        engine, err = provider._memory_engine()
-        assert err is None, err
-        old_id = engine.quarantine_fact("old candidate about a blue car", domain="Work", reason="t")
+        with provider._open_engine() as engine:
+            extracted = engine.extract_and_store(
+                user_text="I always prefer the old candidate about a blue car.",
+                session_id="em111",
+                promote=False,
+            )
+            assert extracted, "nothing quarantined as pending"
+            old_id = extracted[0]["id"]
         ts_old = (datetime.now(timezone.utc) - timedelta(days=40)).isoformat()
-        engine.db.execute("UPDATE pending_facts SET created_at=? WHERE id=?", (ts_old, old_id))
-        engine.db.commit()
+        conn = sqlite3.connect(str(provider._memory_db))
+        try:
+            conn.execute(
+                "UPDATE memories SET created_at=? WHERE id=?", (ts_old, old_id)
+            )
+            conn.commit()
+        finally:
+            conn.close()
         provider.on_session_end([])
-        left = [r[0] for r in engine.db.execute("SELECT id FROM pending_facts").fetchall()]
+        conn = sqlite3.connect(str(provider._memory_db))
+        try:
+            row = conn.execute(
+                "SELECT status FROM memories WHERE id=?", (old_id,)
+            ).fetchone()
+        finally:
+            conn.close()
         host.shutdown()
-        assert old_id not in left, (
-            f"session end did not TTL-prune the pending quarantine: {left}"
+        assert row is not None and row[0] == "deleted", (
+            f"session end did not TTL-prune the pending quarantine: {row}"
         )

@@ -4,6 +4,22 @@ All notable changes to EntropicMem are documented here. The format follows Keep 
 
 ## [Unreleased]
 
+**Verification (3.1.0 candidate work, not yet released):** full suite green on Python 3.12 and Python 3.10; the measured triples and the recorded commit live in [docs/plan/BASELINE.md](docs/plan/BASELINE.md); `ruff check .` clean. The prior released line's CI figure was 3624 / 4 / 2. No 3.1.0 tag, GitHub Release or catalog re-pin has been made.
+
+### Changed
+
+- **Legacy provider tool aliases removed (3.1.0, breaking).** The five compatibility names `entropicmem_recall`, `entropicmem_get`, `entropicmem_query`, `entropicmem_patch_core` and `entropicmem_consolidate` no longer route through `LEGACY_ALIASES`; calling one answers `{"ok": false, "error": "Unknown tool: <name>"}`. The nine `entropicmem_*` tools, their schemas, `provides_tools` and `provides_hooks` are unchanged, and the v2-shaped result keys (`relevance_score`, `why_retrieved`, `entropic_id`, `note_id`, `snippet`) remain. Docs and tests updated; the legacy calls are pinned as unknown-tool errors.
+- **v3 retrieval is on by default.** `v3_retrieval_enabled()` returns true when `ENTROPICMEM_V3_RETRIEVAL` is unset; explicit false values (`0`, `false`, `off`, `no`, empty string) disable it and keep the golden-pinned v2 scoring path. The facade's `recall_with_relevance` and the provider's `PrefetchService` follow the same switch; v2 stores are unaffected.
+- **Fresh Hermes installs are created as v3 stores.** The provider opens a missing unencrypted store with `open_engine(..., create_v3=True)`, creating the v3 schema directly (profile `default`, answered by the new `V3Engine.profile_id()`). Existing v2 stores are still served as v2 and never migrated on open; CLI/eval callers keep the previous fresh-store default unless they opt in.
+- **Provider and CLI split by responsibility.** `em/provider/provider.py` keeps `EntropicMemProvider`, `_spawn`, `_open_engine`, the `ProviderHost`/`SMART_CONTEXT_DEFAULTS` re-exports and the §4.1 hook surface; the implementation now lives in `em/provider/base.py`, `config_mixin.py`, `prefetch_mixin.py`, `lifecycle_mixin.py` alongside `tools.py`. `scripts/entropicmem.py` keeps the standalone entrypoint, dispatch table and compatibility re-exports; the command implementations moved to `em/cli/common.py`, `commands_vault.py`, `commands_memory.py` and `commands_ops.py`. Public imports, CLI routes, tool schemas and behaviour are preserved, and the drift/packaging source-scan guards now scan every module.
+- **Version prepared as 3.1.0.** `em.__version__`, `plugin.yaml`, `SKILL.md`, the Orca manifest and the OpenBot listing bundle move to 3.1.0; the tag, GitHub Release and catalog re-pin remain owner decisions.
+
+### Fixed
+
+- **The prefetch service joins its worker and owns its read connections before the provider closes the store.** `Provider._spawn` now returns the started thread, so `PrefetchService.close()` joins the generator/precompute workers it started instead of seeing `None`, and the service opens its connections outside the provider's `Store` registry so even a worker left past the join timeout cannot have the same sqlite3 connection closed concurrently by `Store.close()`. Default-off v3 retrieval had hidden this race; turning it on exposed a CPython 3.10 segfault in the scope seam and core-delta tests. Guarded by `test_the_default_provider_spawn_is_joinable_and_service_close_joins_it` (thread handle + connection ownership).
+- **`doctor`'s config check finds `_backend.py` from the split CLI layout.** After the CLI split, `_doctor_config` resolved the plugin-root module from the wrong parent; it now uses the plugin root, restoring the non-blind config check (`test_doctor_config_check_survives_a_missing_backend_module`).
+- **The phase-2 `remember`/`forget` CLI tests stay off the live store.** Those two tests had omitted `ENTROPICMEM_MEMORY_DB`, so on a v3 host they targeted the real Hermes store; they now pass an isolated temporary store like the rest of the suite.
+
 ## [3.0.6] - 2026-12-22
 
 **Verification:** full suite green on Python 3.12 and Python 3.10 at 3626 / 2 / 2; bare 3524 / 25 / 2 and digest 3525 / 24 / 2; CI **3624 / 4 / 2**, read from the `test (3.12)` job log of run `51100672831` (all 13 jobs green on `369688f`); `ruff check .` clean; figures recorded in `docs/plan/BASELINE.md` and `docs/plan/suite_figures.json` at commit `1d38579` on `fix/3.0.6` (measured on `e53add1`/`369688f`; the allowlist edit changes no test count); merged to `main` at `55496df` (PR #39).

@@ -1,15 +1,17 @@
-"""P0b — the v3 facade's read half, served from §3.6's pipeline behind a flag.
+"""P0b — the v3 facade's read half, served from §3.6's pipeline by default.
 
-The seam is ``V3Engine.recall_with_relevance``: with ``ENTROPICMEM_V3_RETRIEVAL=1``
-it calls ``em.retrieval.pipeline.retrieve`` — the one shared pipeline the eval
-adapter and the shadow read call — and maps the memory rankings back into v2
-``StoredFact``s; with the flag unset it is the v2 scoring the facade borrows,
-byte-identical to the pre-P0b code (pinned as a golden captured before the flag
-existed, not re-derived here).
+The seam is ``V3Engine.recall_with_relevance``: with v3 retrieval on (the
+default since 3.1.0) it calls ``em.retrieval.pipeline.retrieve`` — the one
+shared pipeline the eval adapter and the shadow read call — and maps the memory
+rankings back into v2 ``StoredFact``s; with ``ENTROPICMEM_V3_RETRIEVAL`` set to
+a false value it is the v2 scoring the facade borrows, byte-identical to the
+pre-P0b code (pinned as a golden captured before the flag existed, not
+re-derived here).
 
 What is asserted, rather than inspected:
 
-* the flag is strict (``"1"`` only) and defaults off;
+* the switch defaults on and explicit false values (``0``/``false``/``off``/
+  ``no``/empty) turn it off;
 * the off path cannot reach the v3 pipeline — a ``retrieve`` that raises is never
   called — and still returns the golden answer;
 * the on path really goes through ``pipeline.retrieve`` with the gate, and serves
@@ -133,7 +135,7 @@ def seed(tmp_path: Path, *, constraint: bool = True) -> Seeded:
 
 
 @pytest.fixture(autouse=True)
-def _flag_off_by_default(monkeypatch):
+def _clean_retrieval_flag(monkeypatch):
     """Tests must not inherit an ambient flag; each one sets what it needs."""
     monkeypatch.delenv(V3_RETRIEVAL_ENV, raising=False)
 
@@ -154,9 +156,21 @@ def _view(hit) -> dict:
 
 @pytest.mark.parametrize(
     ("value", "expected"),
-    [(None, False), ("1", True), ("0", False), ("true", False), ("yes", False), ("", False)],
+    [
+        (None, True),
+        ("1", True),
+        ("true", True),
+        ("yes", True),
+        ("0", False),
+        ("false", False),
+        ("off", False),
+        ("no", False),
+        ("", False),
+    ],
 )
-def test_the_flag_is_strict_and_defaults_off(monkeypatch, value, expected):
+def test_v3_retrieval_defaults_on_and_explicit_off_values_disable_it(
+    monkeypatch, value, expected
+):
     if value is None:
         monkeypatch.delenv(V3_RETRIEVAL_ENV, raising=False)
     else:
@@ -169,6 +183,7 @@ def test_the_flag_is_strict_and_defaults_off(monkeypatch, value, expected):
 
 def test_the_off_path_is_byte_identical_to_the_pre_p0b_golden(monkeypatch, tmp_path):
     seeded = seed(tmp_path)
+    monkeypatch.setenv(V3_RETRIEVAL_ENV, "0")
     with V3Engine(seeded.db) as engine:
         hits = engine.recall_with_relevance(QUERY, top_k=5, min_relevance=0.0)
     assert [_view(hit) for hit in hits] == OFF_GOLDEN
@@ -181,6 +196,7 @@ def test_the_off_path_cannot_reach_the_v3_pipeline(monkeypatch, tmp_path):
     answers — the two guards are independent.
     """
     seeded = seed(tmp_path)
+    monkeypatch.setenv(V3_RETRIEVAL_ENV, "0")
 
     import em.retrieval.pipeline as pipeline
 
@@ -225,11 +241,12 @@ def test_the_on_path_serves_the_constraint_v2_scoring_cannot_see(monkeypatch, tm
     ``kind='constraint'`` row with no lexical overlap, and the gate lets it
     through (REMAINING_PLAN §6.2's generator table: "bypasses gate")."""
     seeded = seed(tmp_path)
+    monkeypatch.setenv(V3_RETRIEVAL_ENV, "0")
     with V3Engine(seeded.db) as engine:
         off = engine.recall_with_relevance(QUERY, top_k=5)
     assert [hit.id for hit in off] == [seeded.staging_v2_id]
 
-    monkeypatch.setenv(V3_RETRIEVAL_ENV, "1")
+    monkeypatch.delenv(V3_RETRIEVAL_ENV)  # default on in 3.1.0
     with V3Engine(seeded.db) as engine:
         on = engine.recall_with_relevance(QUERY, top_k=5)
     assert [hit.id for hit in on] == [seeded.staging_v2_id, seeded.constraint_id]

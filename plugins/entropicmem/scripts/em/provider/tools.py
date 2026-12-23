@@ -12,10 +12,10 @@ the plugin shell; EM-404 splits the tools out of the provider):
 * this slice lands the v3 surface: the nine Appendix B tools replace the
   seven v2 ones, every call is validated against its schema by
   ``em.util.jsonschema_lite`` before a handler sees it (§4.4's rules),
-  legacy tool names map onto the new ones for one minor version (the response
-  says so under ``"deprecated_tool"``), and ``search``/``forget``/``entity``
-  arrive with their card behaviour (fields, ``include_history``, the
-  forget-by-query ``confirm_token`` flow, ``reason_code: writes_disabled``).
+  legacy tool names were removed in 3.1.0 (calling one answers ``Unknown
+  tool``), and ``search``/``forget``/``entity`` arrive with their card
+  behaviour (fields, ``include_history``, the forget-by-query
+  ``confirm_token`` flow, ``reason_code: writes_disabled``).
 
 The response vocabulary (kept small on purpose):
 
@@ -47,7 +47,7 @@ import json
 import logging
 import secrets
 from datetime import timedelta
-from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
+from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 from ..clock import short_id, utc_now
 from ..util.jsonschema_lite import ArgumentError, validate_arguments
@@ -296,71 +296,8 @@ def _screen_for_injection(text: str) -> Tuple[str, bool]:
     return text, False
 
 
-# --- the alias map: legacy names -> v3 tools (one minor version) ---------------
-
-
-def _alias_recall(args: dict) -> dict:
-    """``entropicmem_recall`` → ``search``: same query/limit spelling.
-
-    Old-only args (``domain``) are left in place so the schema validation
-    reports them as ignored, exactly as §4.4 says.
-    """
-    return dict(args)
-
-
-def _alias_get(args: dict) -> dict:
-    """``entropicmem_get`` → ``search(ids=[...])``."""
-    out = dict(args)
-    legacy = str(out.pop("entropic_id", "") or "").strip()
-    fallback = str(out.pop("id", "") or "").strip()
-    legacy = legacy or fallback
-    if legacy:
-        out["ids"] = [legacy]
-    return out
-
-
-def _alias_query(args: dict) -> dict:
-    """``entropicmem_query`` → ``search(sources=["notes"])``."""
-    out = dict(args)
-    top_k = out.pop("top_k", None)
-    if top_k is not None and "limit" not in out:
-        out["limit"] = top_k
-    out.setdefault("sources", ["notes"])
-    return out
-
-
-def _alias_patch_core(args: dict) -> dict:
-    """``entropicmem_patch_core`` → ``profile(action="patch")``."""
-    out = dict(args)
-    out.setdefault("action", "patch")
-    return out
-
-
-def _alias_consolidate(args: dict) -> dict:
-    """``entropicmem_consolidate`` → ``review(action="consolidate_preview")``.
-
-    A real (non-dry-run) consolidation is CLI-only by design (EM-108); the
-    alias **forces** the preview action so a stored tool call can never
-    archive, and keeps the caller's other arguments so validation reports
-    them as ignored (§4.4's warning rule).
-    """
-    out = dict(args)
-    out["action"] = "consolidate_preview"
-    return out
-
-
-#: legacy name -> (v3 name, argument translator)
-LEGACY_ALIASES: Dict[str, Tuple[str, Callable[[dict], dict]]] = {
-    "entropicmem_recall": ("entropicmem_search", _alias_recall),
-    "entropicmem_get": ("entropicmem_search", _alias_get),
-    "entropicmem_query": ("entropicmem_search", _alias_query),
-    "entropicmem_patch_core": ("entropicmem_profile", _alias_patch_core),
-    "entropicmem_consolidate": ("entropicmem_review", _alias_consolidate),
-}
-
-
-def _merge_response(out: str, warnings: Sequence[str], deprecated: str = "") -> str:
-    """Attach validation warnings and the deprecation note to a handler's JSON.
+def _merge_response(out: str, warnings: Sequence[str]) -> str:
+    """Attach validation warnings to a handler's JSON.
 
     ``warnings`` (caps/clamps/ignored args) go first so the model sees what
     changed about its own call, then whatever the handler itself reported.
@@ -376,8 +313,6 @@ def _merge_response(out: str, warnings: Sequence[str], deprecated: str = "") -> 
     merged = [w for w in warnings if w] + list(data.get("warnings") or [])
     if merged:
         data["warnings"] = merged
-    if deprecated:
-        data["deprecated_tool"] = deprecated
     return json.dumps(data)
 
 
@@ -424,11 +359,6 @@ class ToolHandlers:
     @fail_soft(fallback=_tool_call_failed)
     def handle_tool_call(self, tool_name: str, args: Dict[str, Any], **kwargs) -> str:
         target = tool_name
-        translate: Optional[Callable[[dict], dict]] = None
-        deprecated = ""
-        if tool_name in LEGACY_ALIASES:
-            target, translate = LEGACY_ALIASES[tool_name]
-            deprecated = tool_name
         schema = _SCHEMA_BY_NAME.get(target)
         if schema is None:
             return self._error(f"Unknown tool: {tool_name}")
@@ -442,16 +372,13 @@ class ToolHandlers:
                     "memory store is encrypted — run 'entropicmem security disable' "
                     "to decrypt it first"
                 )
-            return self._blocked(ENCRYPTED_STORE_ERROR, "store_encrypted", deprecated=deprecated)
-        translated: Any = args
-        if translate is not None and isinstance(translated, dict):
-            translated = translate(dict(translated))
+            return self._blocked(ENCRYPTED_STORE_ERROR, "store_encrypted")
         try:
             cleaned, warnings = validate_arguments(
-                schema, translated, fatal_length_keys=FATAL_LENGTH_KEYS.get(target, frozenset())
+                schema, args, fatal_length_keys=FATAL_LENGTH_KEYS.get(target, frozenset())
             )
         except ArgumentError as exc:
-            return self._blocked(str(exc), "invalid_arguments", deprecated=deprecated)
+            return self._blocked(str(exc), "invalid_arguments")
         handlers = {
             "entropicmem_remember": self._remember,
             "entropicmem_search": self._search,
@@ -463,18 +390,15 @@ class ToolHandlers:
             "entropicmem_review": self._review,
             "entropicmem_stats": self._stats,
         }
-        return _merge_response(handlers[target](cleaned), warnings, deprecated)
+        return _merge_response(handlers[target](cleaned), warnings)
 
     # --- shared helpers -------------------------------------------------------
 
     def _blocked_payload(self, message: str, reason_code: str) -> Dict[str, Any]:
         return {"ok": False, "error": message, "reason_code": reason_code}
 
-    def _blocked(self, message: str, reason_code: str, deprecated: str = "") -> str:
-        data = self._blocked_payload(message, reason_code)
-        if deprecated:
-            data["deprecated_tool"] = deprecated
-        return json.dumps(data)
+    def _blocked(self, message: str, reason_code: str) -> str:
+        return json.dumps(self._blocked_payload(message, reason_code))
 
     def _fail(self, tool_name: str, exc: BaseException) -> str:
         """A stable tool error: the exception type, never its message.
@@ -1119,7 +1043,7 @@ class ToolHandlers:
             "injection_flagged": flagged,
         }
         if out["score"] is not None:
-            # The v2 names for the same two values, for one minor version.
+            # The v2-shaped names kept for existing consumers.
             out["relevance_score"] = out["score"]
             out["why_retrieved"] = out["why"]
         return out
@@ -1826,7 +1750,6 @@ __all__ = [
     "FATAL_LENGTH_KEYS",
     "FORGET_SCHEMA",
     "INJECTION_WARNING",
-    "LEGACY_ALIASES",
     "PROFILE_SCHEMA",
     "REMEMBER_SCHEMA",
     "REVIEW_SCHEMA",

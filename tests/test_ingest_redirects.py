@@ -53,13 +53,16 @@ def server(monkeypatch):
     httpd = http.server.ThreadingHTTPServer(("127.0.0.1", 0), _Redirector)
     port = httpd.server_address[1]
     base = f"http://127.0.0.1:{port}"
-    real = entropicmem.validate_url
+    import em.cli.common as cli_common
+
+    real = cli_common.validate_url
 
     def validate(url):
         if url.startswith(base + "/"):
             return url
         return real(url)
 
+    monkeypatch.setattr(cli_common, "validate_url", validate)
     monkeypatch.setattr(entropicmem, "validate_url", validate)
     # The sandbox/CI may route HTTP through a proxy; never for this loopback test.
     monkeypatch.setenv("NO_PROXY", "127.0.0.1")
@@ -104,11 +107,17 @@ def test_redirect_chains_are_bounded(server):
 
 
 def test_the_cli_never_calls_urlopen_directly():
-    """Drift guard: any new fetch must go through safe_fetch."""
-    tree = ast.parse((SCRIPTS / "entropicmem.py").read_text(encoding="utf-8"))
-    direct = [
-        node.lineno
-        for node in ast.walk(tree)
-        if isinstance(node, ast.Attribute) and node.attr == "urlopen"
-    ]
-    assert not direct, f"urllib urlopen used directly at lines {direct}; use safe_fetch"
+    """Drift guard: any new fetch must go through safe_fetch.
+
+    3.1.0 split the CLI commands into em/cli/*; every CLI module is scanned.
+    """
+    sources = [SCRIPTS / "entropicmem.py", *sorted((SCRIPTS / "em" / "cli").glob("*.py"))]
+    direct = []
+    for source in sources:
+        tree = ast.parse(source.read_text(encoding="utf-8"))
+        direct += [
+            f"{source.name}:{node.lineno}"
+            for node in ast.walk(tree)
+            if isinstance(node, ast.Attribute) and node.attr == "urlopen"
+        ]
+    assert not direct, f"urllib urlopen used directly at {direct}; use safe_fetch"

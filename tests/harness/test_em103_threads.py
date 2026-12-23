@@ -11,8 +11,6 @@ from pathlib import Path
 
 from plugins.entropicmem import EntropicMemMemoryProvider
 
-import memory_engine
-
 ROOT = Path(__file__).resolve().parents[2]
 
 
@@ -79,13 +77,17 @@ def test_spawn_fallback_real_named_daemon_thread_finishes_extraction(monkeypatch
     monkeypatch.setattr(threading, "Thread", RecordingThread)
 
     extracted = []
-    orig_extract = memory_engine.MemoryEngine.extract_and_store
+    # Fresh Hermes stores are v3 since 3.1.0, so `_open_engine()` returns
+    # V3Engine; patch the method it actually calls.
+    from em.facade.engine import V3Engine
+
+    orig_extract = V3Engine.extract_and_store
 
     def rec_extract(self, **kwargs):
         extracted.append(kwargs)
         return orig_extract(self, **kwargs)
 
-    monkeypatch.setattr(memory_engine.MemoryEngine, "extract_and_store", rec_extract)
+    monkeypatch.setattr(V3Engine, "extract_and_store", rec_extract)
 
     prov._auto_extract("synthetic user text", "synthetic assistant text", "sess-1")
 

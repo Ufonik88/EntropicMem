@@ -17,7 +17,7 @@ if str(SCRIPTS) not in sys.path:
     sys.path.insert(0, str(SCRIPTS))
 
 import em.config as em_config  # noqa: E402
-import em.provider.provider as provider_module  # noqa: E402
+import em.provider.prefetch_mixin as provider_module  # noqa: E402
 from em_internal.vault import CoreMemory  # noqa: E402
 
 

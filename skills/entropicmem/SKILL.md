@@ -1,7 +1,7 @@
 ---
 name: entropicmem
 description: Standalone knowledge engine: vault, memory, graph.
-version: 3.0.6
+version: 3.1.0
 author: Ufonik
 platforms: [linux, macos, windows]
 metadata:

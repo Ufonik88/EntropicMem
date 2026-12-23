@@ -469,6 +469,7 @@ def test_open_engine_forwards_the_seam_and_v2_ignores_it(tmp_path):
 def test_flag_off_never_selects_a_backend_and_a_failing_run_is_byte_identical(
     tmp_path, monkeypatch
 ):
+    monkeypatch.setenv(V3_RETRIEVAL_ENV, "0")
     db = _v3_db(tmp_path)
     _home_config(
         tmp_path,

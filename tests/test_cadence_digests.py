@@ -5,6 +5,7 @@ increasing per session; the session-end digest is the single
 ``ep_sess_{sid}`` covering the tail. Digest timestamps are UTC.
 """
 
+import sqlite3
 import time
 
 from fake_host import FakeHost
@@ -22,12 +23,15 @@ def _provider(make_provider, home_a, **cfg):
 
 
 def _episodes(provider):
-    engine, err = provider._memory_engine()
-    assert err is None, err
-    with engine:
-        rows = engine.db.execute(
-            "SELECT episode_id, summary, source FROM episodes ORDER BY rowid"
+    conn = sqlite3.connect(str(provider._memory_db))
+    try:
+        rows = conn.execute(
+            "SELECT legacy_id, title, summary, kind FROM episodes"
+            " WHERE session_id = ? ORDER BY rid",
+            (SESSION,),
         ).fetchall()
+    finally:
+        conn.close()
     return [tuple(r) for r in rows]
 
 
@@ -50,7 +54,7 @@ class TestNonDestructiveWaves:
                        f"ep_sess_{SESSION}"], (
             f"cadence waves overwritten or mis-numbered: {ids}"
         )
-        summaries = [r[1] for r in rows]
+        summaries = [r[2] for r in rows]
         assert len(set(summaries)) == 3, (
             f"digest rows share a summary (overwrite): {summaries}"
         )
@@ -92,13 +96,14 @@ class TestTimestampsUtc:
             {"role": "user", "content": "hello there", "timestamp": now},
             {"role": "assistant", "content": "hi, how can I help?", "timestamp": now + 5},
         ])
-        engine, err = provider._memory_engine()
-        assert err is None, err
-        with engine:
-            row = engine.db.execute(
-                "SELECT start_ts, end_ts FROM episodes WHERE episode_id=?",
+        conn = sqlite3.connect(str(provider._memory_db))
+        try:
+            row = conn.execute(
+                "SELECT start_at, end_at FROM episodes WHERE legacy_id=?",
                 (f"ep_sess_{SESSION}",),
             ).fetchone()
+        finally:
+            conn.close()
         host.shutdown()
         assert row is not None, "no session-end episode written"
         for ts in row:

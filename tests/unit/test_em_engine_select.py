@@ -364,8 +364,16 @@ def test_the_provider_builds_engines_only_through_the_helper():
     # EM-404 slice 2: the tool handlers into em/provider/tools.py.
     provider = SCRIPTS / "em" / "provider" / "provider.py"
     tools = SCRIPTS / "em" / "provider" / "tools.py"
+    parts = (
+        provider,
+        tools,
+        SCRIPTS / "em" / "provider" / "base.py",
+        SCRIPTS / "em" / "provider" / "config_mixin.py",
+        SCRIPTS / "em" / "provider" / "prefetch_mixin.py",
+        SCRIPTS / "em" / "provider" / "lifecycle_mixin.py",
+    )
     raw = []
-    for path in (provider, tools):
+    for path in parts:
         tree = ast.parse(path.read_text(encoding="utf-8"))
         raw += [
             f"{path.name}:{node.lineno}"
@@ -426,11 +434,18 @@ def test_the_cli_does_not_override_a_home_derived_profile(tmp_path, monkeypatch)
 
 
 def test_the_provider_does_not_override_a_home_derived_profile(tmp_path):
-    """The same trap on the provider path (Chunk 9, fixed in Chunk 10.4)."""
+    """The same trap on the provider path (Chunk 9, fixed in Chunk 10.4).
+
+    3.1.0: a fresh Hermes store is v3 (whose facade profile stays `default`);
+    an existing v2 store still derives its profile slug from the home name.
+    """
     from plugins.entropicmem import EntropicMemMemoryProvider
 
+    from memory_engine import MemoryEngine
+
     home = tmp_path / "bob-home"
-    home.mkdir()
+    (home / "entropicmem").mkdir(parents=True)
+    shutil.copy(FIXTURES / "v2_7_0.db", home / "entropicmem" / "memory.db")
     provider = EntropicMemMemoryProvider(config={})
     provider._scripts_dir = SCRIPTS
     provider._memory_db = home / "entropicmem" / "memory.db"
@@ -439,7 +454,27 @@ def test_the_provider_does_not_override_a_home_derived_profile(tmp_path):
 
     engine = provider._open_engine()
     try:
+        assert isinstance(engine, MemoryEngine)
         assert engine.profile_id() == "bob-home"
+    finally:
+        engine.close()
+
+
+def test_the_provider_creates_a_fresh_store_as_v3(tmp_path):
+    """3.1.0: a brand-new Hermes install is created on the v3 schema.
+
+    A v2 store is still served as-is and never migrated by opening it; the
+    caller opts in with ``create_v3=True`` (only the provider does).
+    """
+    home = tmp_path / "fresh-home"
+    home.mkdir()
+    db = home / "entropicmem" / "memory.db"
+    engine = open_engine(db, profile_id=None, hermes_home=home, create_v3=True)
+    try:
+        assert isinstance(engine, V3Engine)
+        assert db.is_file()
+        assert store_kind(db) == "v3"
+        assert engine.profile_id() == "default"
     finally:
         engine.close()
 

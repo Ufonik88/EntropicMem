@@ -4,7 +4,7 @@
   "execution": "declarative",
   "id": "entropicmem",
   "name": "EntropicMem",
-  "version": "3.0.6",
+  "version": "3.1.0",
   "description": "Local long-term memory for every agent Orca launches: nine entropicmem_* tools over MCP, SQLite search and a Markdown vault, no network calls. One-time prerequisite: uv (brew install uv); the first launch builds the server from this repository.",
   "author": {
     "name": "Ufonik",
@@ -24,7 +24,7 @@
         "command": "uvx",
         "args": [
           "--from",
-          "git+https://github.com/Ufonik88/EntropicMem@v3.0.6",
+          "git+https://github.com/Ufonik88/EntropicMem@v3.1.0",
           "entropicmem-mcp"
         ]
       }

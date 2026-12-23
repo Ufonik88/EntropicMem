@@ -286,7 +286,8 @@ def test_cli_has_episode_and_triple_routes():
                 break
     assert routes is not None
     assert "episode" in routes and "triple" in routes
-    assert "def cmd_episode" in src and "def cmd_triple" in src
+    memory_src = (_SCRIPTS / "em" / "cli" / "commands_memory.py").read_text(encoding="utf-8")
+    assert "def cmd_episode" in memory_src and "def cmd_triple" in memory_src
 
 
 def test_cli_recall_episodic_parser():

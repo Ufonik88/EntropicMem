@@ -900,10 +900,11 @@ def test_stats_passes_through(tmp_path):
     assert payload["injection_screen"] in ("active", "unavailable", "unknown")
 
 
-def test_recall_alias_returns_results_and_says_deprecated(tmp_path):
+def test_removed_recall_alias_does_not_return_results(tmp_path):
     db = _v3_db(tmp_path)
-    (memory_id,) = _seed(db, _draft(STAGING))
+    _seed(db, _draft(STAGING))
     provider = _provider(tmp_path, db)
     payload = _call(provider, "entropicmem_recall", {"query": "staging server port"})
-    assert [r["id"] for r in payload["results"]] == [memory_id]
-    assert payload["deprecated_tool"] == "entropicmem_recall"
+    assert "Unknown tool" in payload["error"]
+    assert "results" not in payload
+    assert "deprecated_tool" not in payload

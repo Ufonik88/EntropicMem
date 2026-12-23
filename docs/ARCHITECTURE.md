@@ -23,23 +23,29 @@ All engine code lives under `plugins/entropicmem/scripts/`, inside the plugin di
 | Triple extraction | `plugins/entropicmem/scripts/triple_extract.py` | Rule-based subject, predicate, object extraction |
 | Graph export | `plugins/entropicmem/scripts/em/graph/` (`model.py`, `export.py`, `assets/`) | D3 HTML viewer (with markdown sanitize pass) + json/dot/canvas export |
 | Ingest v2 | `plugins/entropicmem/scripts/em/ingest/` (`html_text.py`, `article.py`) | stdlib `html.parser` → text, size caps, chunking, Appendix C.6 key points, and `pending` claims linked through `EntityLinker`; the CLI's `ingest` writes one note under `Sources/` |
-| CLI | `plugins/entropicmem/scripts/entropicmem.py` | 38 top-level commands over the modules above |
+| CLI | `plugins/entropicmem/scripts/entropicmem.py` + `em/cli/` | 38 top-level commands over the modules above; `entropicmem.py` is the entrypoint/dispatch/re-export layer and the commands live in `em/cli/{common,commands_vault,commands_memory,commands_ops}.py` (split in 3.1.0) |
 | Plugin | `plugins/entropicmem/` | Hermes `MemoryProvider`: 9 tools, 6 lifecycle hooks, config schema |
 | Graph server | `scripts/graph_server/server.py` | FastAPI: `/refresh` (always token-gated, the one writer), `/api/note/{id}`, `/api/note/by-title/{title}`, `/api/search` (10 rps token bucket), `/api/path`, `/health`; reads open `index.db` `mode=ro`; loopback bind enforced, Host allowlist, CSP, static or per-run token, sensitive-domain bodies served as summaries |
 | Static graph server | `plugins/entropicmem/scripts/graph_static.py` | stdlib server behind `graph serve`: `graph.html`/`graph.json` only, same bind rule, Host allowlist and CSP, no token |
 
-## The v3 storage core (`em/`, on `main`, not live yet)
+## The v3 storage core (`em/`)
 
-The 3.0.6 line on `main` carries a second, stdlib-only package under
+The 3.1.0 development line on `main` carries a second, stdlib-only package under
 `plugins/entropicmem/scripts/em/`, with its own schema and migrations. It is
 wired into the plugin through the facade: `em.facade.select.open_engine`
 routes by store schema, so a v3 store is served by `V3Engine` over
 `em.store`, a v2 store by the legacy engine in the component map above, and
 EM-407's typed config (`em.config`) is read by the provider at `initialize`.
-The owner's gated cutover is what moves a live store from the second engine
-to the first; until then serving a v2 store is unchanged. Every
-module is listed in `[tool.setuptools] packages`, and `em.__version__` is the
-single version source for the whole repo.
+An existing v2 store is always served as-is and never migrated by opening it;
+a fresh Hermes install passes `create_v3=True` and creates a v3 store directly
+(3.1.0), while `entropicmem memory upgrade --yes` remains the explicit cutover
+for an existing v2 store. v3 retrieval and the prefetch service are on by
+default since 3.1.0; `ENTROPICMEM_V3_RETRIEVAL=0` forces the legacy scoring path.
+The provider implementation is split across `em/provider/{base,config_mixin,
+prefetch_mixin,lifecycle_mixin,tools}.py` with `provider.py` holding
+`EntropicMemProvider` and the hook surface; every module is listed in
+`[tool.setuptools] packages`, and `em.__version__` is the single version source
+for the whole repo.
 
 | Module | What it holds |
 |--------|---------------|
@@ -74,11 +80,20 @@ transaction, one audit row per change in the same transaction, time and ids from
 migrations immutable, development never touches the live store, every
 subpackage listed in `pyproject.toml`, and portable code.
 
-The v3 store is not live. `entropicmem worker run` and the migration commands
-refuse any path outside a test tree unless `ENTROPICMEM_ALLOW_LIVE_MIGRATION=1`
-is set, and the cutover is the owner's call.
+A v2 store is never migrated by opening it; the cutover is an explicit,
+owner-approved act (`entropicmem memory upgrade --yes`). Development code
+refuses live paths for migrations unless `ENTROPICMEM_ALLOW_LIVE_MIGRATION=1` is
+set.
 
-**Where this sits in the plan:** the released line is 3.0.6 on `main` (GitHub release; the Hermes catalog still pins 3.0.4 until a re-pin lands); the 2.8.x line remains on `release/2.8.x` for its users. What is built, what is next, and the rules for changing either, live in [`plan/REMAINING_PLAN.md`](plan/REMAINING_PLAN.md) (§2 is the state, §11 is the cold-start page) and [`plan/NEXT_CHUNK.md`](plan/NEXT_CHUNK.md), which holds exactly one chunk ahead.
+**Where this sits in the plan:** the last published release is 3.0.6 (the Hermes
+catalog still pins 3.0.4 until a re-pin lands); the 3.1.0 candidate work — legacy
+alias removal, default-on v3 retrieval, fresh Hermes installs as v3 and the
+provider/CLI split — is prepared in source on `main`, with a 3.1.0 tag/release
+and catalog re-pin still an owner decision. The 2.8.x line remains on
+`release/2.8.x` for its users. What is built, what is next, and the rules for
+changing either, live in [`plan/REMAINING_PLAN.md`](plan/REMAINING_PLAN.md) (§2
+is the state, §11 is the cold-start page) and
+[`plan/NEXT_CHUNK.md`](plan/NEXT_CHUNK.md), which holds exactly one chunk ahead.
 
 ## Storage layout
 
@@ -137,8 +152,8 @@ All paths resolve from `HERMES_HOME`, so each Hermes profile gets its own `{vaul
 
 ## Extension points
 
-- New CLI commands: add a `cmd_*` function + argparse branch in `entropicmem.py`; keep the routes dict complete (unhandled branches fail silently otherwise).
-- New plugin tools: add a schema entry + handler in `plugins/entropicmem/__init__.py`; the deferred-import AST test in `tests/test_plugin_imports.py` verifies every `from X import Y` resolves against the real modules.
+- New CLI commands: add a `cmd_*` function to the relevant `em/cli/commands_*.py` module, an argparse branch in `em/cli/parser.py`, and a route in `entropicmem.py`'s `dispatch` dict; keep the routes dict complete (unhandled branches fail silently otherwise).
+- New plugin tools: add a schema entry + handler in `em/provider/tools.py` (the nine-tool surface; 3.1.0 removed the legacy alias map); the deferred-import AST test in `tests/test_plugin_imports.py` verifies every `from X import Y` resolves against the real modules.
 - New optional deps: mirror the try/except availability-probe pattern used for `embeddings.py`; the engine must degrade gracefully.
 
 ## Explainable recall

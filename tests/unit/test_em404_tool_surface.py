@@ -1,12 +1,12 @@
-"""EM-404 validation slice: the v3 tool surface, its alias map and its rules.
+"""EM-404 validation slice and 3.1.0 alias removal: the v3 tool surface and its rules.
 
 The card's behavioural Spec/AC, pinned at the surface level:
 
 * the nine Appendix B schemas are what ``get_tool_schemas`` serves, verbatim in
   name/required/enum/bound terms (descriptions are part of the model-facing
   contract, so the tool-level ones are pinned word for word);
-* legacy names map to the new tools for one minor version and the response
-  says so (``"deprecated_tool": "<old>"``);
+* the legacy tool names were removed in 3.1.0 — calling one answers
+  ``Unknown tool`` rather than routing to a new handler;
 * every call is validated against the target schema before a handler sees it —
   types, enums, ``maxLength`` and ``maxItems`` caps, numeric clamping — with
   errors that name the argument, and unknown arguments are ignored with a
@@ -259,7 +259,7 @@ def test_tool_descriptions_are_the_appendix_text():
         assert schemas[name]["description"] == description, name
 
 
-# --- the alias map -----------------------------------------------------------
+# --- removed legacy aliases (3.1.0) ------------------------------------------
 
 LEGACY = (
     "entropicmem_recall",
@@ -276,39 +276,11 @@ def test_legacy_names_are_not_on_the_served_surface():
 
 
 @pytest.mark.parametrize("name", LEGACY)
-def test_legacy_call_answers_and_says_so(name):
-    # An uninitialized provider still answers through the mapped handler — and
-    # the response says which old name was used.
-    args = {
-        "entropicmem_recall": {"query": "x"},
-        "entropicmem_get": {"entropic_id": "abc"},
-        "entropicmem_query": {"query": "x"},
-        "entropicmem_patch_core": {"target": "persona", "old_text": "a"},
-        "entropicmem_consolidate": {},
-    }[name]
-    payload = _call(_provider(), name, args)
-    assert payload.get("deprecated_tool") == name
-
-
-def test_get_alias_translates_to_search_by_ids(tmp_path):
-    provider = _provider()
-    # A missing store is fine: the assertion is on the translated call, which
-    # is visible in the validation outcome — a bad limit must fail under
-    # search's schema, not reach dispatch.
-    payload = _call(provider, "entropicmem_get", {"entropic_id": "abc", "limit": "x"})
-    assert payload["reason_code"] == "invalid_arguments"
-    assert "limit" in payload["error"]
-
-
-def test_recall_alias_validates_under_the_search_schema():
-    payload = _call(_provider(), "entropicmem_recall", {"query": "x", "limit": "ten"})
-    assert payload["reason_code"] == "invalid_arguments"
-    assert "limit" in payload["error"]
-
-
-def test_legacy_extra_args_are_ignored_with_a_warning():
-    payload = _call(_provider(), "entropicmem_recall", {"query": "x", "domain": "Knowledge"})
-    assert any("domain" in warning for warning in payload.get("warnings", []))
+def test_legacy_call_is_an_unknown_tool(name):
+    payload = _call(_provider(), name, {"query": "x"})
+    assert "Unknown tool" in payload.get("error", "")
+    assert name in payload["error"]
+    assert "deprecated_tool" not in payload
 
 
 def test_unknown_tool_is_an_error():

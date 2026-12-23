@@ -213,11 +213,14 @@ def test_no_direct_platform_lock_imports_outside_locking_module():
     """EM-202 moved locking into ``em.store.locking``; the v2 engine and CLI
     must not grow back direct fcntl/msvcrt imports (that is exactly what
     broke ``import memory_engine`` on Windows)."""
-    for rel in (
-        "plugins/entropicmem/scripts/memory_engine.py",
-        "plugins/entropicmem/scripts/entropicmem.py",
-    ):
-        src = (REPO_ROOT / rel).read_text(encoding="utf-8")
+    files = [
+        REPO_ROOT / "plugins/entropicmem/scripts/memory_engine.py",
+        REPO_ROOT / "plugins/entropicmem/scripts/entropicmem.py",
+        *sorted((REPO_ROOT / "plugins/entropicmem/scripts/em/cli").glob("*.py")),
+    ]
+    for path in files:
+        rel = path.relative_to(REPO_ROOT)
+        src = path.read_text(encoding="utf-8")
         for banned in ("import fcntl", "import msvcrt", "fcntl.", "msvcrt."):
             assert banned not in src, f"{rel} must use em.store.locking, found {banned!r}"
 

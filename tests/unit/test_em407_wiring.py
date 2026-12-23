@@ -605,9 +605,12 @@ def test_initialize_bootstraps_the_store_directory_on_a_fresh_home(tmp_path, mon
     assert provider._scripts_dir is not None
     assert provider._memory_db == home / "entropicmem" / "memory.db"
     assert provider._memory_db.parent.is_dir(), "init creates the store directory"
+    from em.facade.select import store_kind
+
     with provider._open_engine() as engine:
         assert engine is not None
     assert provider._memory_db.is_file(), "first use creates the store — no CLI needed"
+    assert store_kind(provider._memory_db) == "v3", "a fresh Hermes install is v3 (3.1.0)"
 
 
 def test_cmd_init_prints_the_worker_cron_line(tmp_path, monkeypatch, capsys):

@@ -70,19 +70,27 @@ def test_cli_engines_carry_hermes_home(tmp_path, monkeypatch):
 
 
 def test_the_cli_builds_engines_only_through_the_helper():
-    """Drift guard: a bare MemoryEngine(...) in the CLI would drop hermes_home again."""
-    tree = ast.parse((SCRIPTS / "entropicmem.py").read_text(encoding="utf-8"))
+    """Drift guard: a bare MemoryEngine(...) in the CLI would drop hermes_home again.
+
+    3.1.0 split the commands into em/cli/*; every CLI module is scanned.
+    """
+    sources = [SCRIPTS / "entropicmem.py", *sorted((SCRIPTS / "em" / "cli").glob("*.py"))]
     inside_helper = set()
-    for node in ast.walk(tree):
-        if isinstance(node, ast.FunctionDef) and node.name == "_engine":
-            inside_helper = {id(n) for n in ast.walk(node)}
+    for source in sources:
+        tree = ast.parse(source.read_text(encoding="utf-8"))
+        for node in ast.walk(tree):
+            if isinstance(node, ast.FunctionDef) and node.name == "_engine":
+                inside_helper = {id(n) for n in ast.walk(node)}
     assert inside_helper, "the _engine() helper is missing"
-    bare = [
-        node.lineno
-        for node in ast.walk(tree)
-        if isinstance(node, ast.Call)
-        and isinstance(node.func, ast.Name)
-        and node.func.id == "MemoryEngine"
-        and id(node) not in inside_helper
-    ]
-    assert not bare, f"MemoryEngine(...) built outside _engine() at lines {bare}"
+    bare = []
+    for source in sources:
+        tree = ast.parse(source.read_text(encoding="utf-8"))
+        bare += [
+            f"{source.name}:{node.lineno}"
+            for node in ast.walk(tree)
+            if isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Name)
+            and node.func.id == "MemoryEngine"
+            and id(node) not in inside_helper
+        ]
+    assert not bare, f"MemoryEngine(...) built outside _engine() at {bare}"

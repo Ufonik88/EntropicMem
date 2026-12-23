@@ -135,7 +135,7 @@ def seed(tmp_path: Path) -> Seeded:
 
 
 @pytest.fixture(autouse=True)
-def _flag_off_by_default(monkeypatch):
+def _clean_retrieval_flag(monkeypatch):
     monkeypatch.delenv(V3_RETRIEVAL_ENV, raising=False)
 
 
@@ -180,11 +180,12 @@ def _transcript(provider: EntropicMemMemoryProvider) -> dict:
     }
 
 
-# --- the flag off: the turn is the pre-P0b turn, byte for byte -------------
+# --- explicit off: the turn is the pre-P0b turn, byte for byte --------------
 
 
-def test_the_full_response_is_byte_identical_to_the_pre_p0b_golden(tmp_path):
+def test_the_full_response_is_byte_identical_to_the_pre_p0b_golden(tmp_path, monkeypatch):
     seeded = seed(tmp_path)
+    monkeypatch.setenv(V3_RETRIEVAL_ENV, "0")
     out = _transcript(_provider(tmp_path, seeded.db))
     assert out == GOLDEN
     assert out["prefetch_first"], "the fixture must actually inject something"
@@ -193,6 +194,7 @@ def test_the_full_response_is_byte_identical_to_the_pre_p0b_golden(tmp_path):
 def test_the_off_transcript_cannot_have_come_from_the_v3_pipeline(tmp_path, monkeypatch):
     """Independent of the golden: a ``retrieve`` that raises is never called."""
     seeded = seed(tmp_path)
+    monkeypatch.setenv(V3_RETRIEVAL_ENV, "0")
 
     import em.retrieval.pipeline as pipeline
 

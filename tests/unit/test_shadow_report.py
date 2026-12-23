@@ -707,10 +707,13 @@ def test_a_patch_stamp_no_longer_resets_the_sample():
 
 
 def test_other_minor_lines_and_unknowns_stay_excluded():
-    """Fail-closed as before: 2.8.x, 3.1.x, unknown and empty never score."""
+    """Fail-closed as before: another minor line, unknown and empty never score."""
+    this = _shadow._em_version()
+    major, minor = this.split(".")[:2]
+    other_minor = f"{major}.{int(minor) + 1}.0"
     lines = [line(i) for i in range(N)]
     lines[0]["em_version"] = "2.8.1"
-    lines[1]["em_version"] = "3.1.0"
+    lines[1]["em_version"] = other_minor
     lines[2]["em_version"] = "unknown"
     lines[3]["em_version"] = ""
     report = _shadow.evaluate(lines)

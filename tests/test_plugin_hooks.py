@@ -9,6 +9,7 @@ Covers the plugin hooks built on the extractive digest helper:
 Fake provider against a temp memory DB; real engine + real digest helper.
 """
 
+import sqlite3
 import sys
 import time
 from pathlib import Path
@@ -21,7 +22,6 @@ sys.path.insert(0, str(ROOT))  # so `from plugins.entropicmem import ...` resolv
 from plugins.entropicmem import EntropicMemMemoryProvider  # noqa: E402
 
 import session_digest  # noqa: E402
-from memory_engine import MemoryEngine  # noqa: E402
 
 MESSAGES = [
     {"role": "user", "content": "Please fix the session digest flush in the plugin."},
@@ -47,22 +47,36 @@ def _make_provider(tmp_path, **config):
     return prov
 
 
+def _rows(tmp_path, sql, params=()):
+    path = tmp_path / "memory.db"
+    if not path.is_file():
+        return []
+    conn = sqlite3.connect(str(path))
+    try:
+        return conn.execute(sql, params).fetchall()
+    finally:
+        conn.close()
+
+
 def _episodes(tmp_path, session_id="sess-test-1"):
-    with MemoryEngine(tmp_path / "memory.db") as engine:
-        return engine.db.execute(
-            "SELECT episode_id, title, summary, source FROM episodes WHERE source_session = ?",
-            (session_id,),
-        ).fetchall()
+    # Fresh Hermes stores are v3 since 3.1.0: the v2-style legacy id lives in
+    # `legacy_id`, and the kind is `session` or `precompress`.
+    return _rows(
+        tmp_path,
+        "SELECT legacy_id, title, summary, kind FROM episodes"
+        " WHERE session_id = ? ORDER BY rid",
+        (session_id,),
+    )
 
 
 def _pending_count(tmp_path):
-    with MemoryEngine(tmp_path / "memory.db") as engine:
-        return engine.db.execute("SELECT COUNT(*) FROM pending_facts").fetchone()[0]
+    rows = _rows(tmp_path, "SELECT COUNT(*) FROM memories WHERE status='pending'")
+    return rows[0][0] if rows else 0
 
 
 def _fact_count(tmp_path):
-    with MemoryEngine(tmp_path / "memory.db") as engine:
-        return engine.db.execute("SELECT COUNT(*) FROM facts").fetchone()[0]
+    rows = _rows(tmp_path, "SELECT COUNT(*) FROM memories WHERE status='active'")
+    return rows[0][0] if rows else 0
 
 
 # ── A1: on_session_end ───────────────────────────────────────────────────────
@@ -73,11 +87,11 @@ def test_on_session_end_writes_one_idempotent_episode(tmp_path):
     prov.on_session_end(MESSAGES)
     rows = _episodes(tmp_path)
     assert len(rows) == 1
-    episode_id, title, summary, source = rows[0]
+    episode_id, title, summary, kind = rows[0]
     assert episode_id == "ep_sess_sess-test-1"
     assert title.startswith("Please fix the session digest flush")
     assert "work email" in summary
-    assert source == "session_end"
+    assert kind == "session"
 
     prov.on_session_end(MESSAGES)  # re-fire must replace, not duplicate
     assert len(_episodes(tmp_path)) == 1
@@ -86,9 +100,9 @@ def test_on_session_end_writes_one_idempotent_episode(tmp_path):
 def test_episode_is_recallable(tmp_path):
     prov = _make_provider(tmp_path)
     prov.on_session_end(MESSAGES)
-    with MemoryEngine(tmp_path / "memory.db") as engine:
+    with prov._open_engine() as engine:
         hits = engine.recall_episodes("work email")
-    assert hits and hits[0]["episode_id"] == "ep_sess_sess-test-1"
+    assert hits and "work email" in hits[0]["summary"]
 
 
 def test_on_session_end_is_fail_soft(tmp_path, monkeypatch):
@@ -139,7 +153,8 @@ def test_turn_cadence_flush(tmp_path):
     assert _episodes(tmp_path) == []
     prov.on_turn_start(2, "hello there")  # cadence turn -> partial digest
     rows = _episodes(tmp_path)
-    assert len(rows) == 1 and rows[0][3] == "cadence"
+    assert len(rows) == 1
+    assert rows[0][3] == "session" and str(rows[0][0]).endswith("_w1")
 
 
 def test_turn_cadence_disabled_by_zero(tmp_path):
@@ -169,11 +184,11 @@ def test_pre_compress_returns_constraints_and_persists(tmp_path):
     assert isinstance(out, str) and "work email" in out
     rows = _episodes(tmp_path)
     assert len(rows) == 1
-    assert rows[0][0] == "ep_precomp_sess-test-1"
-    assert rows[0][3] == "pre_compress"
-    with MemoryEngine(tmp_path / "memory.db") as engine:
+    assert str(rows[0][0]).startswith("ep_precomp_sess-test-1_")
+    assert rows[0][3] == "precompress"
+    with prov._open_engine() as engine:
         hits = engine.recall_episodes("work email")
-    assert hits and hits[0]["episode_id"] == "ep_precomp_sess-test-1"
+    assert hits and "work email" in hits[0]["summary"]
 
     prov.on_pre_compress(MESSAGES)  # idempotent per session
     assert len(_episodes(tmp_path)) == 1
@@ -196,7 +211,10 @@ def test_pre_compress_fails_closed_on_extraction_error(tmp_path, monkeypatch):
     def _boom(*args, **kwargs):
         raise RuntimeError("boom")
 
-    monkeypatch.setattr(session_digest, "extract_constraints", _boom)
+    monkeypatch.setattr(session_digest, "build_handoff", _boom)
+    # v3's checkpoint contract: best-effort returns "" and persists nothing;
+    # require_checkpoint=True propagates the failure.
+    assert prov.on_pre_compress(MESSAGES) == ""
     with pytest.raises(RuntimeError):
-        prov.on_pre_compress(MESSAGES)
+        prov.on_pre_compress(MESSAGES, require_checkpoint=True)
     assert _episodes(tmp_path) == []

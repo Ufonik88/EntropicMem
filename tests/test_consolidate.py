@@ -147,8 +147,9 @@ class TestArchiveRoundTrip:
 
 
 class TestConsolidateToolGate:
-    """EM-108/EM-404: the tool's consolidate is pinned to review's dry-run
-    preview — a real run is CLI-only, so no tool call can archive memory."""
+    """EM-108/EM-404/3.1.0: tool consolidation is preview-only, the legacy
+    ``entropicmem_consolidate`` alias is removed, and a real run stays CLI-only
+    so no tool call can archive memory."""
 
     def _provider(self, make_provider, home_a, **cfg):
         from fake_host import FakeHost
@@ -163,20 +164,18 @@ class TestConsolidateToolGate:
         )
         return provider, host
 
-    def test_stays_dry_run_without_opt_in(self, make_provider, home_a):
+    def test_review_preview_stays_dry_run(self, make_provider, home_a):
         provider, host = self._provider(make_provider, home_a)
         result = json.loads(provider.handle_tool_call(
-            "entropicmem_consolidate",
-            {"dry_run": False, "confirm": True, "max_age_days": 0},
+            "entropicmem_review",
+            {"action": "consolidate_preview", "dry_run": False, "confirm": True,
+             "max_age_days": 0},
         ))
         host.shutdown()
         assert result["dry_run"] is True
         assert result["archived"] == 0
 
-    def test_tool_run_is_pinned_to_the_preview_even_with_opt_in(self, make_provider, home_a):
-        """EM-404: the alias maps to review(action=consolidate_preview); a real
-        run stays CLI-only, so ``allow_agent_consolidate`` cannot archive
-        through the tool and the write-shaped arguments are reported ignored."""
+    def test_legacy_consolidate_alias_is_removed(self, make_provider, home_a):
         provider, host = self._provider(
             make_provider, home_a, allow_agent_consolidate=True,
         )
@@ -185,8 +184,5 @@ class TestConsolidateToolGate:
             {"dry_run": False, "confirm": True, "max_age_days": 0},
         ))
         host.shutdown()
-        assert result["dry_run"] is True
-        assert result["archived"] == 0
-        warnings = " ".join(result.get("warnings", []))
-        assert "dry_run" in warnings and "confirm" in warnings
-        assert result["deprecated_tool"] == "entropicmem_consolidate"
+        assert "Unknown tool" in result["error"]
+        assert "deprecated_tool" not in result

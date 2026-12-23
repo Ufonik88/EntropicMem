@@ -77,10 +77,11 @@ def test_export_html_omits_bodies_by_default(tmp_path, monkeypatch):
 
 
 def test_plugin_defaults_secure():
-    # EM-401: the secure defaults' source moved into em/provider/provider.py.
+    # EM-401 moved the secure defaults into em/provider/provider.py; 3.1.0 split
+    # them with ProviderHost into em/provider/base.py (re-exported by provider).
     plugin_path = (
         Path(__file__).resolve().parents[1]
-        / "plugins" / "entropicmem" / "scripts" / "em" / "provider" / "provider.py"
+        / "plugins" / "entropicmem" / "scripts" / "em" / "provider" / "base.py"
     )
     # Avoid importing agent.memory_provider — load defaults only by exec subset
     text = plugin_path.read_text(encoding="utf-8")

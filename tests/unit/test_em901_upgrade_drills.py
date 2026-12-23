@@ -365,12 +365,16 @@ def test_the_capsule_snapshot_closes_its_handles():
     """
     from em.store.migrations import discover  # noqa: F401  (import-order sanity)
 
-    source = (SCRIPTS / "entropicmem.py").read_text(encoding="utf-8")
-    assert "with sqlite3.connect(" not in source, (
-        "a capsule helper opened a SQLite connection with `with`, which never "
-        "closes it — on Windows that deadlocks the export's temp cleanup"
-    )
-    snapshot = source.split("def _sqlite_snapshot", 1)[1].split("\ndef ", 1)[0]
+    sources = [SCRIPTS / "entropicmem.py", *sorted((SCRIPTS / "em" / "cli").glob("*.py"))]
+    combined = ""
+    for source_path in sources:
+        source = source_path.read_text(encoding="utf-8")
+        assert "with sqlite3.connect(" not in source, (
+            f"{source_path.name}: a capsule helper opened a SQLite connection with `with`, which never "
+            "closes it — on Windows that deadlocks the export's temp cleanup"
+        )
+        combined += "\n" + source
+    snapshot = combined.split("def _sqlite_snapshot", 1)[1].split("\ndef ", 1)[0]
     assert "finally:" in snapshot and ".close()" in snapshot
 
 

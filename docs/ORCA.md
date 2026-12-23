@@ -39,7 +39,7 @@ server's behaviour are covered by this repository's tests.
 The manifest runs:
 
 ```bash
-uvx --from "git+https://github.com/Ufonik88/EntropicMem@v3.0.6" entropicmem-mcp
+uvx --from "git+https://github.com/Ufonik88/EntropicMem@v3.1.0" entropicmem-mcp
 ```
 
 `uvx` builds the package once, caches it, and reuses the cache afterwards. To
@@ -47,7 +47,7 @@ pre-warm it (so the first agent launch is instant), run the same command with
 `--version` once in a terminal:
 
 ```bash
-uvx --from "git+https://github.com/Ufonik88/EntropicMem@v3.0.6" entropicmem-mcp --version
+uvx --from "git+https://github.com/Ufonik88/EntropicMem@v3.1.0" entropicmem-mcp --version
 ```
 
 The server is standard-library only, makes no network call, and creates a new
@@ -67,7 +67,7 @@ The manifest pins each release tag, so an update is reproducible.
 If you would rather manage the server yourself, install it once:
 
 ```bash
-uv tool install "git+https://github.com/Ufonik88/EntropicMem@v3.0.6"
+uv tool install "git+https://github.com/Ufonik88/EntropicMem@v3.1.0"
 ```
 
 Then add a custom MCP server in Orca with the command `entropicmem-mcp` and no

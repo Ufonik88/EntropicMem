@@ -40,7 +40,7 @@ for _entry in (str(REPO), str(SCRIPTS)):
 from plugins.entropicmem import EntropicMemMemoryProvider  # noqa: E402
 
 import em.jobs  # noqa: E402
-import em.provider.provider as surface  # noqa: E402
+import em.provider.lifecycle_mixin as surface  # noqa: E402
 from em.facade.engine import V3Engine  # noqa: E402
 from memory_engine import MemoryEngine  # noqa: E402
 
@@ -82,7 +82,7 @@ def _real_spawn(target, name):
 
 
 class _Clock:
-    """A frozen clock; the provider binds ``time`` at module import."""
+    """A frozen clock; the lifecycle mixin binds ``time`` at module import."""
 
     def __init__(self, t: float = 1000.0):
         self.t = float(t)

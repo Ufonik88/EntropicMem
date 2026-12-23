@@ -28,6 +28,14 @@ PLUGIN = REPO / "plugins" / "entropicmem" / "__init__.py"
 # bug class cannot come back through the split.
 PROVIDER_IMPL = SCRIPTS / "em" / "provider" / "provider.py"
 TOOLS_IMPL = SCRIPTS / "em" / "provider" / "tools.py"
+PROVIDER_PARTS = (
+    PROVIDER_IMPL,
+    TOOLS_IMPL,
+    SCRIPTS / "em" / "provider" / "base.py",
+    SCRIPTS / "em" / "provider" / "config_mixin.py",
+    SCRIPTS / "em" / "provider" / "prefetch_mixin.py",
+    SCRIPTS / "em" / "provider" / "lifecycle_mixin.py",
+)
 
 sys.path.insert(0, str(SCRIPTS))
 
@@ -75,7 +83,7 @@ def _deferred_imports():
     delegates to (EM-401 moved the imports with the code), and the tool
     surface EM-404 slice 2 moved out of it.
     """
-    for source in (PLUGIN, PROVIDER_IMPL, TOOLS_IMPL):
+    for source in (PLUGIN, *PROVIDER_PARTS):
         tree = ast.parse(source.read_text(encoding="utf-8"))
         for node in ast.walk(tree):
             if isinstance(node, ast.ImportFrom) and node.module in SCRIPT_MODULES:
@@ -139,9 +147,11 @@ def test_query_tool_end_to_end(tmp_path):
     provider._scripts_dir = SCRIPTS
     provider._memory_db = tmp_path / "memory.db"
 
-    out = provider.handle_tool_call("entropicmem_query", {"query": "launch windows", "top_k": 5})
+    out = provider.handle_tool_call(
+        "entropicmem_search", {"query": "launch windows", "sources": ["notes"], "limit": 5}
+    )
     payload = json.loads(out)
-    assert "error" not in payload, f"entropicmem_query returned error: {payload}"
+    assert "error" not in payload, f"entropicmem_search returned error: {payload}"
     titles = [r["title"] for r in payload["results"]]
     assert any("Launch Windows" in t for t in titles), titles
     # contract: hits carry citation fields (note_id/snippet are the one-minor-
@@ -156,7 +166,9 @@ def test_query_tool_empty_query_returns_no_results(tmp_path):
     provider = plugin_mod.EntropicMemMemoryProvider(config={})
     provider._scripts_dir = SCRIPTS
     provider._memory_db = tmp_path / "memory.db"
-    out = provider.handle_tool_call("entropicmem_query", {"query": "   "})
+    out = provider.handle_tool_call(
+        "entropicmem_search", {"query": "   ", "sources": ["notes"]}
+    )
     payload = json.loads(out)
     # EM-404: the v3 search contract answers an empty query with an empty
     # result set (not an error) when there is nothing to search on.

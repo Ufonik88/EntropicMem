@@ -1,6 +1,8 @@
 """Conftest for smart context tests."""
+import contextvars
 import os
 import sys
+import threading
 from pathlib import Path
 from unittest.mock import MagicMock
 
@@ -12,11 +14,26 @@ sys.path.insert(0, str(Path(__file__).parent.parent / "plugins" / "entropicmem" 
 # when tests/harness happens to be collected first
 sys.path.insert(0, str(Path(__file__).parent / "harness"))
 
-# Mock the agent.memory_provider module before importing plugin
+# Mock the agent.memory_provider module before importing plugin.  The real
+# host's ``spawn_context_thread`` returns a real, *unstarted* thread bound to
+# the caller's context; keeping that behaviour here lets the v3 prefetch
+# service (default-on since 3.1.0) actually run its worker in provider tests.
 mock_memory_provider = MagicMock()
 sys.modules["agent"] = MagicMock()
 sys.modules["agent.memory_provider"] = mock_memory_provider
 mock_memory_provider.MemoryProvider = type("MemoryProvider", (), {})
+
+
+def _spawn_context_thread(target, *, name=None, daemon=True, args=(), kwargs=None):
+    ctx = contextvars.copy_context()
+    return threading.Thread(
+        target=lambda: ctx.run(target, *args, **(kwargs or {})),
+        name=name,
+        daemon=daemon,
+    )
+
+
+mock_memory_provider.spawn_context_thread = _spawn_context_thread
 
 
 # ── the suite is hermetic against the environment (the P0c host's Finding 1) ─

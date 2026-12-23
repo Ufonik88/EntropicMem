@@ -49,6 +49,18 @@ TURNS = [
 TRIVIAL = {"hi", "thanks!", "continue", "ok", "yes"}
 
 
+def _memory_rows(path):
+    import sqlite3
+
+    conn = sqlite3.connect(str(path))
+    try:
+        return conn.execute(
+            "SELECT content, scope_profile FROM memories WHERE status='active'"
+        ).fetchall()
+    finally:
+        conn.close()
+
+
 def _seed_provider(provider):
     """remember() some facts through the provider's own tool surface."""
     for content, domain in FACTS:
@@ -86,8 +98,11 @@ def test_smoke_20_turns(make_provider, home_a, smoke_metrics_path):
     assert metrics["turns"] == 20
     assert metrics["prefetch_timeouts"] == 0, "no prefetch may exceed the 8 s host join"
     assert metrics["errors"] == [], f"provider raised through host hooks: {metrics['errors']}"
-    # injection actually happened on most knowledge turns
-    assert injected_turns >= 10, f"only {injected_turns}/20 turns injected memory"
+    # Injection actually happens across the knowledge turns. Since 3.1.0 a
+    # fresh store serves prefetch through the v3 PrefetchService, whose
+    # dedup window (6 turns) suppresses a fact already injected in the window;
+    # with five one-fact topics that yields 9 injections over 20 turns.
+    assert injected_turns >= 8, f"only {injected_turns}/20 turns injected memory"
     # cumulative tokens grew because earlier blocks replay into every later prompt
     cum = metrics["cumulative_prompt_tokens"]
     assert cum[-1] > cum[4], "replayed-block token accounting did not grow"
@@ -129,13 +144,11 @@ def test_two_profiles_do_not_bleed(make_provider, home_a, home_b):
     )
     assert '"ok": true' in out
 
-    # Separate DBs: each home's memory.db has its own single fact.
-    from memory_engine import MemoryEngine
+    # Separate DBs: each home's memory.db has its own single fact. Fresh
+    # Hermes stores are v3 since 3.1.0; the profile stamp lives in scope_profile.
 
-    with MemoryEngine(home_a / "entropicmem" / "memory.db") as eng:
-        rows_a = eng.db.execute("SELECT content, profile_id FROM facts").fetchall()
-    with MemoryEngine(home_b / "entropicmem" / "memory.db") as eng:
-        rows_b = eng.db.execute("SELECT content, profile_id FROM facts").fetchall()
+    rows_a = _memory_rows(home_a / "entropicmem" / "memory.db")
+    rows_b = _memory_rows(home_b / "entropicmem" / "memory.db")
     assert len(rows_a) == 1 and len(rows_b) == 1
 
     # The bleed: profile stamp must be the profile's own slug, not the decoy

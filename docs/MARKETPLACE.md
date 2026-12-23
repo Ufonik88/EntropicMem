@@ -26,9 +26,9 @@ irreversible decision.
 
 **Branch model on this repo:**
 
-- **`main`** — the 3.0 development line (3.0.x; `em/__init__.py` is the
-  single source for the current version). All development happens here.
-  Protected: no force-push, no deletion.
+- **`main`** — the 3.x development line (`em/__init__.py` is the single source
+  for the current version; 3.1.0 candidate work is prepared here). All
+  development happens here. Protected: no force-push, no deletion.
 - **`release/3.0.x`** — the current released line, protected. It carries the
   published 3.0 tags (newest in `CHANGELOG.md`); the Hermes catalog currently
   pins **3.0.4** (live check in §4).
@@ -74,8 +74,11 @@ irreversible decision.
    commit.
 2. **Never rename or remove a provider tool, and never change
    `provides_tools`/`provides_hooks`, outside a release that also re-pins the
-   catalog entry.** The tool rename `entropicmem_patch_core` →
-   The rename question resolved early: EM-404 made `entropicmem_patch_core` a legacy alias to `entropicmem_profile` (no `entropicmem_patch_core_memory` ever existed — corrected 2026-10-28); the alias's retirement still ships only with a release that re-pins the catalog.
+   catalog entry.** The planned `entropicmem_patch_core_memory` never existed —
+   EM-404 made `entropicmem_patch_core` a legacy alias to `entropicmem_profile`
+   (corrected 2026-10-28). The five legacy aliases are removed in the 3.1.0
+   source (candidate work); the removal reaches users only when 3.1.0 is tagged
+   and the catalog entry is re-pinned to that release.
 3. **A chunk of work leaves the Marketplace entry untouched** unless that chunk
    *is* a release.
 4. All SHA-pinned fields move together on a re-pin — `sha`, `docs_url`, `image`,
@@ -145,9 +148,10 @@ Do not assume the entry matches this doc — check it:
 `f406ef42db4683dee172bc4a2da7cc01637eb098`**, subdir `plugins/entropicmem`,
 maintainer `Ufonik88`, tier `community`, `requires_hermes: ">=0.21.6"`, and
 capabilities matching `plugin.yaml` exactly (9 `provides_tools`, 6
-`provides_hooks`). That SHA is the `v3.0.4` tag commit on `release/3.0.x`; a
-newer published release exists in the repo (see `CHANGELOG.md`) but the
-catalog has not re-pinned to it yet.
+`provides_hooks`). That SHA is the `v3.0.4` tag commit on `release/3.0.x`.
+The 3.0.6 release exists in the repo and its re-pin PR,
+`NousResearch/hermes-agent#175010`, is open awaiting upstream review; the 3.1.0
+release and its catalog re-pin remain a separate owner decision.
 
 ---
 
@@ -159,8 +163,9 @@ catalog has not re-pinned to it yet.
 - **There is no 2.8.x work left.** 2.8.1 is tagged, released, catalog-pinned and
   install-verified. Check [`MASTER_TODO.md`](../MASTER_TODO.md) before "finishing"
   anything already finished.
-- **The v2 `MemoryEngine` is still the live path.** Editing `em/` changes nothing
-  users see until the wiring chunk.
+- **Existing v2 stores still use the v2 `MemoryEngine` until migrated.** Editing
+  `em/` affects fresh installs and migrated v3 stores; an existing v2 store is
+  never migrated automatically.
 - **`hermes plugins validate` prints two "declared but not registered" warnings**
   for `provides_tools`/`provides_hooks`. Expected and kept on purpose — the catalog
   verifies against those lists, and the validator cannot see tools a

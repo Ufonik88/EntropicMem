@@ -180,9 +180,9 @@ def open_engine(
     # accepts (ignores) them, so callers can pass them unconditionally.
     gate_config: Any = None,
     rank_weights: Any = None,
-    # EM-412: the facade's flag-on recall embeds its query when a seam is
-    # passed (the provider's flag-gated ``QueryEmbedder``); the v2 engine has
-    # no such path and ignores the pair.
+    # EM-412: the facade's v3 recall embeds its query when a seam is passed
+    # (the provider's ``QueryEmbedder``); the v2 engine has no such path and
+    # ignores the pair.
     embed_query: Any = None,
     embedding_model: str = "",
     # EM-703: the injection trust pair ``(extracted, direct)``; forwarded to
@@ -191,13 +191,18 @@ def open_engine(
     # unconditionally.
     injection_policy: Any = None,
     publish_scope: Optional[str] = None,
+    # 3.1.0: the Hermes provider passes True so a brand-new install creates a
+    # v3 store on first use. Existing v2 stores and the CLI's fresh-store
+    # fallback keep their schema unless the caller opts in.
+    create_v3: bool = False,
 ):
     """Open the engine the store's schema calls for.
 
     Takes both engines' arguments and routes them, so the caller does not have to
-    know which engine it will get. ``hermes_home`` reaches the v2 engine only (the
-    facade derives its paths from the store); the PII locale packs reach both, so
-    a v3 store keeps the locale-aware redaction a v2 store had.
+    know which engine it will get. ``hermes_home`` reaches the v2 engine only
+    (the facade derives its paths from the store and profiles its own default);
+    the PII locale packs reach both, so a v3 store keeps the locale-aware
+    redaction a v2 store had.
 
     ``profile_id=None`` means **"let the engine decide"**, which is not the same
     as ``"default"``: ``MemoryEngine.profile_id()`` resolves
@@ -205,15 +210,25 @@ def open_engine(
     would override the home-derived slug a v2 store has always been stamped with.
     The facade needs a concrete profile and coerces to ``"default"`` itself.
 
+    ``create_v3=True`` creates a missing store as v3 instead of handing it to
+    the v2 engine. That is the Hermes provider's 3.1.0 behaviour; CLI/eval
+    callers keep the old default unless they opt in, and an existing v2 store
+    is never migrated by opening it.
+
     Both imports are deferred. The v2 one especially: at 3.0
     ``memory_engine.py`` becomes a shim over this facade, so importing it at
     module level would be a cycle.
     """
-    if store_kind(db_path) == V3:
+    path = Path(db_path)
+    missing = not path.is_file() and not store_encrypted(path)
+    kind = V3 if (missing and create_v3) else store_kind(db_path)
+    if kind == V3:
         from .engine import V3Engine
 
+        if missing and create_v3:
+            path.parent.mkdir(parents=True, exist_ok=True)
         return V3Engine(
-            db_path,
+            path,
             profile_id=profile_id or "default",
             scope_user=scope_user,
             scope_chat=scope_chat,
@@ -231,7 +246,7 @@ def open_engine(
     from memory_engine import MemoryEngine
 
     return MemoryEngine(
-        db_path,
+        path,
         profile_id=profile_id,
         publish_scope=publish_scope,
         hermes_home=hermes_home,

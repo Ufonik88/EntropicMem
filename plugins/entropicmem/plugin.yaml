@@ -1,5 +1,5 @@
 name: entropicmem
-version: 3.0.6
+version: 3.1.0
 description: "EntropicMem MemoryProvider for Hermes Agent — local durable facts, hybrid vault retrieval, and prefetch context injection."
 author: Ufonik
 # EM-806: the two manifest fields a host judges a **pip install** on. The floor
@@ -18,12 +18,10 @@ pip_dependencies: []
 # register(), so keep them exact. (A duplicate `hooks:` list was removed at the
 # maintainer's request.)
 #
-# EM-806 settled the plan's open question: the legacy aliases
-# (`entropicmem_recall`, `entropicmem_query`, `patch_core`, `get`, `consolidate`)
-# are **not** listed. The validator fails on "undeclared tools registered" and
-# only warns on a declared name it did not see, and the aliases advertise no
-# schema (`get_tool_schemas()` returns the nine below), so listing them would
-# declare tools that do not exist.
+# The nine tools below are the whole surface. 3.1.0 removed the five legacy
+# aliases (`entropicmem_recall`, `entropicmem_query`, `patch_core`, `get`,
+# `consolidate`) that used to route to them; calling one now answers `Unknown
+# tool`, and the manifest never listed them (they advertised no schema).
 provides_tools:
   - entropicmem_remember
   - entropicmem_search

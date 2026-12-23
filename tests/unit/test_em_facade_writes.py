@@ -40,7 +40,7 @@ if str(SCRIPTS) not in sys.path:
     sys.path.insert(0, str(SCRIPTS))
 
 from em.clock import freeze, utc_now  # noqa: E402
-from em.facade.engine import V3Engine  # noqa: E402
+from em.facade.engine import V3_RETRIEVAL_ENV, V3Engine  # noqa: E402
 from em.store.audit import verify  # noqa: E402
 
 
@@ -697,10 +697,12 @@ def test_recall_decay_does_not_borrow_the_v2_timestamp_parser(engine, monkeypatc
 
     ``_decay_factor`` fed ``_parse_ts`` to ``max(updated_at, last_accessed)``;
     with every stamp unparseable it took the ``not stamps`` branch and returned
-    1.0, so decay never applied on 3.10.
+    1.0, so decay never applied on 3.10. Explicitly select the legacy scoring
+    path, since 3.1.0 turns v3 retrieval on by default.
     """
     import memory_engine
 
+    monkeypatch.setenv(V3_RETRIEVAL_ENV, "0")
     monkeypatch.setattr(memory_engine, "_parse_ts", lambda stamp: None)
     with freeze(utc_now().replace(year=utc_now().year - 1)):
         engine.remember(content="Acme used a legacy deploy script.", importance=0.5)

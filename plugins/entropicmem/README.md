@@ -55,6 +55,10 @@ Then bootstrap a vault:
 python3 ~/.hermes/plugins/entropicmem/scripts/entropicmem.py init
 ```
 
+On first use a fresh Hermes install creates a v3 store. An existing v2 store is
+served as-is and is never migrated automatically; run
+`entropicmem memory upgrade --yes` to migrate it explicitly.
+
 ## Tools
 
 | Tool | Purpose |
@@ -69,7 +73,7 @@ python3 ~/.hermes/plugins/entropicmem/scripts/entropicmem.py init
 | `entropicmem_review` | Pending-item review: list/promote/discard, restore, and consolidate preview |
 | `entropicmem_stats` | Memory statistics: fact count, domain distribution, DB path |
 
-The legacy names (`recall`, `query`, `patch_core`, `get`, `consolidate`) route through an alias map for one minor version; their responses carry `deprecated_tool`.
+The legacy names (`recall`, `query`, `patch_core`, `get`, `consolidate`) were removed in 3.1.0; calling one answers `Unknown tool`.
 
 ## Hooks
 

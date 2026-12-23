@@ -35,12 +35,14 @@ Design notes for reviewers:
   cycle — so the parity suite pins identical behaviour while S3 builds the
   real v3 retriever. Returned ``StoredFact.id`` is ``legacy_id`` when the row
   carries one (migrated or mirrored rows) else the v3 id, the card's rule.
-* **P0b: the read half has a second mode.** With ``ENTROPICMEM_V3_RETRIEVAL=1``
-  (default off, and only reachable on a v3 store, because a v2 store never gets
-  this class) ``recall_with_relevance`` serves from ``em.retrieval``: the one
-  shared ``pipeline.retrieve`` the eval adapter and the shadow call, never a
-  copy of the sequence. The off path is byte-identical to the pre-P0b behaviour
-  and that is pinned by a golden, not assumed; the on path maps the pipeline's
+* **P0b: the read half has a second mode.** On a v3 store, 3.1.0 enables it by
+  default: ``recall_with_relevance`` serves from ``em.retrieval`` unless
+  ``ENTROPICMEM_V3_RETRIEVAL`` is explicitly set to a false value (``0``,
+  ``false``, ``off``, ``no``, ``""``). It is only reachable on a v3 store,
+  because a v2 store never gets this class. It calls the one shared
+  ``pipeline.retrieve`` the eval adapter and the shadow call, never a copy of
+  the sequence. The off path is byte-identical to the pre-P0b behaviour and
+  that is pinned by a golden, not assumed; the on path maps the pipeline's
   **memory** rankings back into v2 ``StoredFact``s, so the provider's renderer
   is untouched and no renderer is added here. Two recorded differences on the
   on path: **episodes are skipped** (a v2 fact has no episode shape, and §3.6's
@@ -110,24 +112,28 @@ logger = logging.getLogger("em.facade.engine")
 
 __all__ = ["V3Engine", "V3_RETRIEVAL_ENV", "v3_retrieval_enabled"]
 
-#: P0b's flag: ``"1"`` serves the read half from ``em.retrieval``; anything else
-#: (unset included) keeps v2's scoring, the exact pre-P0b behaviour. Strictly
-#: ``== "1"``, the same shape as ``ENTROPICMEM_ALLOW_LIVE_MIGRATION`` — a flag
-#: that silently accepted ``true``/``yes`` would be harder to reason about in a
-#: service definition, and this one changes which ranking answers the model.
+#: P0b's switch, enabled by default on v3 stores in 3.1.0: the read half is
+#: served by ``em.retrieval`` unless the variable is explicitly set to a false
+#: value (``0``, ``false``, ``off``, ``no`` or the empty string), which keeps
+#: the pre-P0b v2 scoring available for comparisons and tests.
 V3_RETRIEVAL_ENV = "ENTROPICMEM_V3_RETRIEVAL"
+_RETRIEVAL_OFF_VALUES = frozenset({"", "0", "false", "off", "no"})
 
 
 def v3_retrieval_enabled() -> bool:
     """True when the v3 read path should be served by ``em.retrieval`` (P0b).
 
-    Read per call rather than cached at import: a v3 store must be comparable
-    both ways without a redeploy, which is the whole reason the flag exists.
-    Note the flag is *not* an identity input (invariant: identity is passed in,
-    never environment-read) — it selects a ranking stage, and only on a v3
-    store, so a v2 store's behaviour cannot depend on it.
+    v3 retrieval is on by default for v3 stores; set the environment variable to
+    ``0`` (or ``false``/``off``/``no``/``""``) to force the legacy v2 scoring
+    path. Read per call rather than cached at import so both paths stay
+    comparable without a redeploy. Note the switch is *not* an identity input
+    (identity is passed in, never environment-read) — it selects a ranking
+    stage, and only on a v3 store, so a v2 store's behaviour cannot depend on it.
     """
-    return os.environ.get(V3_RETRIEVAL_ENV) == "1"
+    raw = os.environ.get(V3_RETRIEVAL_ENV)
+    if raw is None:
+        return True
+    return raw.strip().lower() not in _RETRIEVAL_OFF_VALUES
 
 #: fts columns on ``memories_fts`` the facade searches (v2's ``title`` lives
 #: in ``summary`` in v3).
@@ -278,9 +284,9 @@ class V3Engine:
         # ``retrieve`` call when set; None keeps the pipeline's own defaults.
         gate_config: Any = None,
         rank_weights: Any = None,
-        # EM-412: the flag-gated, fail-soft query-embedding seam — the
-        # provider's ``QueryEmbedder``. ``None`` (the default, and always on a
-        # v2 store) leaves every read exactly as it was.
+        # EM-412: the fail-soft query-embedding seam — the provider's
+        # ``QueryEmbedder`` for v3 recall. ``None`` (the default, and always on
+        # a v2 store) leaves every read exactly as it was.
         embed_query: Any = None,
         embedding_model: str = "",
         # EM-703: the injection trust pair ``(extracted, direct)`` from the
@@ -341,6 +347,10 @@ class V3Engine:
             )
         with self.store.writer() as conn:
             migrate(conn)
+
+    def profile_id(self) -> str:
+        """The owning profile slug, the same contract as ``MemoryEngine``."""
+        return str(self.scope.profile)
 
     def _retrieval_kwargs(self) -> Dict[str, Any]:
         """EM-407's §3.6 seams, passed only when set — a facade engine without
@@ -503,7 +513,8 @@ class V3Engine:
         the v3 retriever. ``auto_reinforce`` is accepted and inert here:
         reinforcement is a write and lands with Chunk 5 (``Deviation``).
 
-        With ``ENTROPICMEM_V3_RETRIEVAL=1`` (P0b, default off) this delegates
+        With v3 retrieval on (the default in 3.1.0; set
+        ``ENTROPICMEM_V3_RETRIEVAL=0`` to force the legacy path) this delegates
         to :meth:`_recall_from_v3` and none of the v2 formula below runs. The
         signature stays the v2 contract either way, which is what keeps the
         provider unchanged; the v2-only parameters are documented on the
