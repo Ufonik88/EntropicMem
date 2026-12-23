@@ -26,13 +26,13 @@ other three.
 
 | Environment | Command | Triple |
 |---|---|---|
-| **CI, `test` job, Python 3.12** (the figure of record) | `pytest -q tests/` | **3632 passed, 4 skipped, 2 xfailed** *(projected by the host-pin relation from the CI-equivalent run; no CI run has been read for `81c32b3` yet)* |
+| **CI, `test` job, Python 3.12** (the figure of record) | `pytest -q tests/` | **3632 passed, 4 skipped, 2 xfailed** *(read from the `test (3.12)` job log of run `51262369426` on `2e07b5c`; all 13 jobs green on that exact SHA)* |
 | This box, bare (`.venv311`, no extras) | `pytest -q tests/` | **3532 passed, 25 skipped, 2 xfailed** |
 | This box, + the private digest list | `ENTROPICMEM_PRIVACY_DIGESTS_FILE=… pytest -q` | **3533 passed, 24 skipped, 2 xfailed** |
 | This box, CI-equivalent (`.venv` 3.12 + extras + digest) | `pytest -q tests/` | **3634 passed, 2 skipped, 2 xfailed** |
 | This box, Python 3.10 (`.venv310`, CI pins) | `pytest -q tests/` | **3634 passed, 2 skipped, 2 xfailed** |
 
-Read as at `81c32b3` (the 3.1.0 candidate implementation commit on `feat/3.1.0-candidates`, PR #43; cut from `main` at `376df7d`, the docs-archive landing). **The measured legs are the CI-equivalent and Python 3.10, both 3634 / 2 / 2:** the full suite ran green on this box on Python 3.12 and 3.10 with the extras and the private digest list, the two environment skips being the two ops scripts. Bare and digest are derived by the recorder's pinned relations at **3532 / 25 / 2** and **3533 / 24 / 2**; CI is **3632 / 4 / 2**, **projected** by the host-pin relation until the PR's `test (3.12)` job log is read (a read pass replaces the projection). The 3.1.0 candidate tree adds 8 test cases over the 3.0.6 record (the alias-removal contract, default-on retrieval parametrization, fresh-v3 store test and the provider/CLI split layout guard).
+Read as at `81c32b3` (the 3.1.0 candidate implementation plus split-test fix commit on `feat/3.1.0-candidates`, PR #43; cut from `main` at `376df7d`, the docs-archive landing). **The measured legs are the CI-equivalent and Python 3.10, both 3634 / 2 / 2:** the full suite ran green on this box on Python 3.12 and 3.10 with the extras and the private digest list, the two environment skips being the two ops scripts. Bare and digest are derived by the recorder's pinned relations at **3532 / 25 / 2** and **3533 / 24 / 2**. CI is **3632 / 4 / 2**, **read** from the `test (3.12)` job log of run `51262369426` on `2e07b5c` (all 13 jobs green): the four CI skips are the two ops tests and the two absent-host pin tests, exactly the host-pin relation. The 3.1.0 candidate tree adds 8 test cases over the 3.0.6 record (the alias-removal contract, default-on retrieval parametrization, fresh-v3 store test, provider/CLI split layout guard and the prefetch-worker join regression guard).
 
 Read as at `1d38579` (the 3.0.6 figures read pass and run-id allowlist commit on `fix/3.0.6`; the measured tree is `e53add1`/`369688f`, whose code and tests are identical in count — the allowlist edit changes no test count — and the branch was cut from `origin/main` at `310bcff`, committed and pushed for PR #39, now merged to `main` at `55496df` (branch retained); the complete tree adds 181 test cases across cards 1.1–9.1 plus the `tests/seams/` matrix and CI checks). **The measured legs are the CI-equivalent and Python 3.10, both 3626 / 2 / 2:** the full suite ran green on this box on Python 3.12 and 3.10 with the extras and the private digest list, the two environment skips being the two ops scripts. Bare is measured at **3524 / 25 / 2** (five additional cryptography-guarded durability tests skip without the security extra, and the digest test skips without the private list); digest is the bare tree plus that list at **3525 / 24 / 2**. CI is **3624 / 4 / 2**, **read** from the `test (3.12)` job log of run `51100672831`: the four CI skips are the two ops tests and the two absent-host pin tests, exactly the host-pin relation (−2 passed, +2 skipped from the CI-equivalent row).
 
@@ -664,7 +664,7 @@ bare          3532 / 25 / 2
 + digest list +1 passed,  −1 skipped    (test_no_personal_data.py)
 = CI-equiv    3634 /  2 / 2
 − host pins   −2 passed,  +2 skipped    (the two hermes-agent tests skip in CI)
-= CI          3632 /  4 / 2   (projected by the host-pin relation; no CI run read yet)
+= CI          3632 /  4 / 2   (read from run 51262369426's test (3.12) log at 2e07b5c)
 ```
 
 ## Citing CI evidence — one trap
