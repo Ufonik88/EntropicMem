@@ -3,12 +3,39 @@
 **Baseline:** the expected test counts live in [docs/plan/BASELINE.md](BASELINE.md) — the single source; no figure is restated here.
 
 **Status 2026-12-23:** 3.0.6 is released (`v3.0.6` at `602e4aa`); the live store on
-this box is migrated to v3; the two catalog PRs are open upstream; the docs archive is
-in `docs/plan/archive/`. The full old Part A/Part B record is preserved in
+this box is migrated to v3; the two 3.0.6 catalog PRs are open upstream; the docs
+archive is in `docs/plan/archive/`; the four 3.1.0 candidates are implemented on
+PR #43 (`feat/3.1.0-candidates`, code `b0150bd`, docs/figures commit following).
+The full old Part A/Part B record is preserved in
 [NEXT_CHUNK_HISTORY.md](archive/NEXT_CHUNK_HISTORY.md).
 
 ## Part A: what just landed
 
+- **3.1.0 candidates, PR #43** (`feat/3.1.0-candidates`, code `b0150bd`):
+  1. **Legacy tool aliases removed** — `entropicmem_recall`, `_get`, `_query`,
+     `_patch_core` and `_consolidate` answer `Unknown tool`; the nine-tool
+     surface and `provides_tools`/`provides_hooks` are unchanged.
+  2. **v3 retrieval on by default** — `v3_retrieval_enabled()` defaults true;
+     explicit false values (`0`, `false`, `off`, `no`, empty string) keep the
+     golden legacy scoring path for comparisons and tests.
+  3. **Fresh Hermes installs create v3 stores** — the provider calls
+     `open_engine(..., create_v3=True)`; existing v2 stores stay v2 and are
+     never migrated on open. `V3Engine.profile_id()` gives the facade the same
+     profile contract (`default` when omitted).
+  4. **Provider/CLI split by responsibility** — `em/provider/provider.py` keeps
+     `EntropicMemProvider`, `_spawn`, `_open_engine`, re-exports and the hook
+     surface; implementation lives in `base.py`, `config_mixin.py`,
+     `prefetch_mixin.py`, `lifecycle_mixin.py` beside `tools.py`.
+     `scripts/entropicmem.py` keeps the entrypoint/dispatch/re-exports; commands
+     live in `em/cli/{common,commands_vault,commands_memory,commands_ops}.py`.
+  It also fixes the default-on prefetch worker shutdown race (joinable spawn
+  thread + service-owned connections; a CPython 3.10 segfault found during the
+  chunk), updates tests/docs and prepares version 3.1.0 in source/manifests.
+  Figures and verification live in [BASELINE.md](BASELINE.md). **No 3.1.0 tag,
+  GitHub Release or catalog re-pin has been made.**
+- **Docs archive PR #42**, merged at `376df7d`: finished planning records moved
+  to `docs/plan/archive/`; live pages kept short; docs/figures/cited-SHA guards
+  green.
 - **3.0.6 (cards 1.1–9.1), PR #39**, merged at `55496df` then docs/figures and
   release bookkeeping at `602e4aa`: security/write-safety/config/jobs/retrieval/
   durability fixes, packaging metadata safe for the 2027-02-18 setuptools deadline,
@@ -22,34 +49,28 @@ in `docs/plan/archive/`. The full old Part A/Part B record is preserved in
   prune job run on a copy and live (safe no-op, zero rows); zero blank-profile rows;
   docs-size archive created under `docs/plan/archive/`.
 
-## Part B: next chunk — 3.1.0 candidates
+## Part B: next chunk — 3.1.0 release preparation (owner-gated)
 
-The next development chunk is the set of changes intentionally excluded from 3.0.6:
+No new development chunk is queued. The next work is the release gate around
+PR #43:
 
-1. **Remove legacy tool aliases.** Drop the one-minor-version `entropicmem_recall`,
-   `entropicmem_get`, `entropicmem_query`, `entropicmem_patch_core` and
-   `entropicmem_consolidate` aliases from the provider's tool surface; keep the nine
-   `entropicmem_*` tools and update the docs/tests that mention aliases. This is a
-   breaking change, so it belongs to 3.1.0 and requires a version/CHANGELOG update.
-2. **Enable v3 retrieval by default.** Flip the `ENTROPICMEM_V3_RETRIEVAL` default so
-   a v3 store serves its retrieval path without requiring the opt-in variable; retain
-   an explicit off switch for tests/comparisons, and update the golden/flag tests and
-   docs accordingly.
-3. **Create new Hermes installs as v3.** When Hermes creates a fresh store (rather
-   than opening an existing v2 store), initialise it directly on the v3 schema instead
-   of falling back to v2; keep an existing v2 store served as-is and never migrated
-   automatically.
-4. **Split by responsibility.** Break `plugins/entropicmem/scripts/em/provider/provider.py`
-   and `plugins/entropicmem/scripts/entropicmem.py` into coherent modules while
-   preserving public imports, CLI commands, tool schemas and behaviour; keep the drift
-   and packaging guards green.
+1. Confirm CI is green on the exact PR #43 head; land it fast-forward after the
+   gate. If the `test (3.12)` job reads a CI figure, replace the projected CI row
+   in [BASELINE.md](BASELINE.md) in a docs-only commit (the merge commit touches
+   `tests/`, so the re-stamp lands after the merge).
+2. **Owner decision:** create annotated tag `v3.1.0`, publish the GitHub Release
+   with the workflow-built wheel/sdist, and open the Hermes/OpenBot catalog
+   re-pin PRs from that release commit (the catalog review requires an exact
+   40-hex pin and matching `provides_tools`/`provides_hooks`).
+3. Watch the three external maintainer gates: Hermes #175010, OpenBot #37552,
+   and the future 3.1.0 re-pin PRs. None is local work.
+4. Known gaps from 3.0.6 remain recorded in MASTER_TODO (recurring-job seam
+   coverage runs four of twelve job types; no real embedding backend on this
+   box).
 
-**Rules for the chunk:** one card per commit with a CHANGELOG line under `[Unreleased]`/
-Added/Changed/Fixed; test-first and mutation-checked; run the full suite on 3.10 and the
-default interpreter; `ruff==0.16.2` clean; re-stamp the figures with
-`scripts/record_suite_figures.py`; update `BASELINE.md`, `MASTER_TODO.md`,
-`REMAINING_PLAN.md` and this page. A 3.1.0 tag/release/catalog re-pin is a separate
-owner decision after the chunk lands.
+A 3.1.0 tag/release/catalog re-pin is a separate owner decision after PR #43
+lands — the candidate implementation and version preparation do not create a
+release.
 
 ## Older plans and records
 

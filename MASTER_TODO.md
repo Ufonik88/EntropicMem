@@ -1,14 +1,15 @@
 # EntropicMem — MASTER TODO
 
 > **2026-12-23: EntropicMem 3.0.6 is released (`v3.0.6` at `602e4aa`), the live
-> Hermes store on this box is cut over to v3, and the two catalog re-pin PRs
-> are open.**
+> Hermes store on this box is cut over to v3, the two catalog re-pin PRs are
+> open, and the four 3.1.0 candidates are implemented on PR #43
+> (`feat/3.1.0-candidates`, code `b0150bd`).**
 >
 > **Released:** tag `v3.0.6` and GitHub Release published; the release workflow
 > built and attached `entropicmem-3.0.6-py3-none-any.whl` and
 > `entropicmem-3.0.6.tar.gz`; every asset URL returns 200 and a fresh install in
 > an isolated `HERMES_HOME` reported the exact pin. `release/3.0.x` is at
-> `602e4aa` (protected, no force-push/deletion).
+> `602e4aa` (protected, no force-push/deletion). No 3.1.0 tag or release exists.
 >
 > **Catalogs:** Hermes `NousResearch/hermes-agent#175010` re-pins `entropicmem`
 > from 3.0.4 to 3.0.6 (structural validator OK, pinned-source validation passed,
@@ -24,11 +25,11 @@
 > a safe no-op). Zero blank-profile rows existed, so no merge was needed;
 > `doctor` reports no blank-profile warning.
 >
-> **Documentation:** the finished records moved to
+> **Documentation:** the finished historical records moved to
 > [`docs/plan/archive/`](docs/plan/archive/) on 2026-12-23; this page, the plan
 > summary, the next-chunk page and `CHANGELOG.md` are the live pages.
 
-**Last reconciled:** 2026-12-23, against branch `main` at `602e4aa` (3.0.6 released; docs archive and 3.1.0 candidate work follow on branches; not merged at the time of this reconciliation).
+**Last reconciled:** 2026-12-23, against branch `feat/3.1.0-candidates` at `b0150bd` (3.1.0 candidates committed on PR #43; docs/figures commit follows; 3.0.6 remains the latest release).
 
 ## The document-control rule (read this before working)
 
@@ -57,7 +58,7 @@ it has left the next agent to guess. This is enforced by
 ### Released line
 
 - **`v3.0.6`** is the latest release, tagged at `602e4aa` (the docs tip on
-  `main`; the version, manifests and install URLs are 3.0.6). `release/3.0.x`
+  `main`; the release manifests and install URLs are 3.0.6). `release/3.0.x`
   is fast-forwarded to the same commit and protected against force-push and
   deletion.
 - The release workflow succeeded and attached both distributions. The wheel and
@@ -69,28 +70,46 @@ it has left the next agent to guess. This is enforced by
 
 ### Development line
 
-- `main` is at `602e4aa` (3.0.6 merged via PR #39 at `55496df`, figures read and
-  recorded, docs anchor `1d38579`). CI is green on `602e4aa` (13/13 jobs,
-  including 3.10–3.14, lint, plugin-validate, windows-import, evals, perf,
-  bench, semantic-st and identity-guard); the 3.12 leg reads the figure of record
-  in [`docs/plan/BASELINE.md`](docs/plan/BASELINE.md).
+- `main` is at `376df7d` (the docs-archive PR #42 fast-forward; prior 3.0.6 merge
+  and release docs at `55496df`/`602e4aa`, figures anchor `1d38579`). CI is green
+  on the merged docs PR; the 3.12 figure of record lives in
+  [`docs/plan/BASELINE.md`](docs/plan/BASELINE.md).
+- **PR #43** — `feat/3.1.0-candidates` at code commit `b0150bd` (followed by the
+  docs/figures stamp) — implements all four 3.1.0 candidates: legacy tool aliases
+  removed (`Unknown tool`), v3 retrieval default-on with explicit false values
+  keeping the golden legacy path, fresh Hermes installs creating v3 stores
+  directly (existing v2 stores never migrated on open), and the
+  `em/provider/provider.py` / `scripts/entropicmem.py` split by responsibility
+  with compatibility re-exports and updated drift guards. It also fixes the
+  default-on prefetch worker shutdown race (`_spawn` returns a joinable thread;
+  service connections live outside the provider's `Store` registry) found as a
+  CPython 3.10 segfault, and prepares version **3.1.0** in source and manifests.
+  The tag, GitHub Release and catalog re-pin remain owner decisions.
 - **Live host:** the real store is now v3; it is the host's `~/.hermes` store
   (1 fact, `default` profile). Backups are retained. The gateway was not
   restarted because EntropicMem is not among its enabled plugins; restart before
   enabling the provider on v3.
-- **3.1.0 candidates** (legacy tool aliases removal, v3 retrieval default-on,
-  v3 fresh Hermes installs, splitting `provider.py`/`entropicmem.py`) are the
-  next development chunk; see [docs/plan/NEXT_CHUNK.md](docs/plan/NEXT_CHUNK.md).
 
 ### Hermes Marketplace and OpenBot
 
 The catalog pin is the release: the entry names an exact 40-hex commit. The
 procedure, prerequisites and pitfalls are in
-[docs/MARKETPLACE.md](docs/MARKETPLACE.md). Both catalog PRs are external
-maintainer-review gates now; nothing else on this repo blocks them.
+[docs/MARKETPLACE.md](docs/MARKETPLACE.md). Both 3.0.6 catalog PRs are external
+maintainer-review gates now; nothing else on this repo blocks them. The 3.1.0
+release and its catalog re-pin await the owner's decision after PR #43 lands.
 
 ## What is done
 
+- **3.1.0 candidates (PR #43, branch `feat/3.1.0-candidates`, code `b0150bd`, docs/figures commit following)** — all four cards implemented with tests and
+  `[Unreleased]` CHANGELOG entries: alias removal; default-on v3 retrieval;
+  fresh Hermes installs as v3; provider/CLI split. Version prepared as 3.1.0;
+  live docs (`README.md`, `docs/ARCHITECTURE.md`, `docs/UPGRADING.md`,
+  `docs/CLI_REFERENCE.md`, `docs/MEMORY_MODEL.md`, `docs/V3_FOUNDATIONS.md`,
+  `docs/MARKETPLACE.md`, plugin/skill READMEs) updated. Figures and verification
+  are in [`docs/plan/BASELINE.md`](docs/plan/BASELINE.md); no tag/release/catalog
+  re-pin performed.
+- **Docs archive PR #42** — merged to `main` at `376df7d` (archive under
+  `docs/plan/archive/`; live pages slimmed; docs/figures/cited-SHA guards green).
 - **3.0.6 cards 1.1–9.1** — packaging quick wins, write safety, config/access,
   jobs/embeddings/transcripts/maintenance/reconcile, forget cleanup + ULID ids,
   retrieval, durability/encryption/locks, docs/seams/CI, version 3.0.6. Merged
@@ -112,19 +131,15 @@ maintainer-review gates now; nothing else on this repo blocks them.
 
 ## What is next
 
-1. **Merge the docs archive and 3.1.0 candidate work** after its own branch CI
-   is green; no release tag is implied by this work yet.
+1. **Land PR #43** after green CI on the exact head (branch-first, no tag
+   implied); read the PR's `test (3.12)` figure and replace the projected CI row
+   in [`docs/plan/BASELINE.md`](docs/plan/BASELINE.md) if one lands.
 2. **Watch the two catalog PRs** for maintainer review; they are upstream gates,
    not local work.
-3. **3.1.0** (breaking minor):
-   - remove the legacy `entropicmem_recall`, `_get`, `_query`, `_patch_core`,
-     `_consolidate` aliases;
-   - turn on v3 retrieval by default;
-   - create new Hermes installs as v3;
-   - split `em/provider/provider.py` and `scripts/entropicmem.py` by
-     responsibility.
-   Each candidate needs tests, a CHANGELOG entry, and a figure re-stamp. The
-   release/tag/3.1.0 catalog re-pin is a later owner decision.
+3. **3.1.0 release (owner decision, not started):** annotated tag `v3.1.0`,
+   GitHub Release with workflow-built wheel/sdist, and the Hermes/OpenBot catalog
+   re-pin PRs from that release commit. The version is already prepared as
+   3.1.0 in source/manifests; no tag/release/catalog action has been taken.
 4. **Known gaps recorded from 3.0.6:** recurring-job seam coverage runs the four
    `requeue_finished` producers (`project_vault`, `reindex_vault`,
    `embed_backfill`, `reconcile`), not all twelve `KNOWN_JOB_TYPES`; no real
@@ -150,12 +165,13 @@ or skip a test to clear red.
 
 - **Upstream maintainer review** of Hermes catalog PR #175010 and OpenBot PR
   #37552; no local action can merge them.
-- **Release of 3.1.0** (tag, GitHub Release, catalog re-pin after its PR lands):
+- **Release of 3.1.0** (tag, GitHub Release, catalog re-pin after PR #43 lands):
   not done; only 3.0.6 has been released in this pass.
 - **Historical owner-only items** from the 3.0.6 plan were explicitly authorized
   and completed on 2026-12-23: live-store cutover, embeddings prune run,
   blank-profile check, docs-size cleanup and 3.1.0 candidate implementation.
-  The catalog PRs and any future 3.1.0 release remain public/upstream gates.
+  The catalog PRs, PR #43 merge/CI and any future 3.1.0 release remain
+  public/upstream/owner gates.
 
 ## Archive and conventions
 

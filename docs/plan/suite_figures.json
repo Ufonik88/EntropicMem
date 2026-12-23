@@ -1,31 +1,32 @@
 {
-  "sha": "1d38579",
-  "ci_run": "51100672831",
-  "ci_projected": false,
+  "sha": "b0150bd",
+  "ci_run": "",
+  "ci_projected": true,
+  "derived": true,
   "comment": "Written only by scripts/record_suite_figures.py, from pytest summary lines. tests/test_suite_figures.py fails when BASELINE, the CHANGELOG, the MASTER_TODO ledger, plan \u00a711 or NEXT_CHUNK state a triple that is neither current nor historical.",
   "current": {
     "bare": [
-      3524,
+      3532,
       25,
       2
     ],
     "digest": [
-      3525,
+      3533,
       24,
       2
     ],
     "ci_equiv": [
-      3626,
+      3634,
       2,
       2
     ],
     "ci": [
-      3624,
+      3632,
       4,
       2
     ],
     "python310": [
-      3626,
+      3634,
       2,
       2
     ]
@@ -1907,6 +1908,16 @@
       2
     ],
     [
+      3524,
+      25,
+      2
+    ],
+    [
+      3525,
+      24,
+      2
+    ],
+    [
       3528,
       21,
       2
@@ -1917,13 +1928,43 @@
       2
     ],
     [
+      3531,
+      25,
+      2
+    ],
+    [
+      3532,
+      24,
+      2
+    ],
+    [
       3623,
       5,
       2
     ],
     [
+      3624,
+      4,
+      2
+    ],
+    [
       3625,
       3,
+      2
+    ],
+    [
+      3626,
+      2,
+      2
+    ],
+    [
+      3631,
+      4,
+      2
+    ],
+    [
+      3633,
+      2,
       2
     ]
   ]

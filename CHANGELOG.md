@@ -4,7 +4,7 @@ All notable changes to EntropicMem are documented here. The format follows Keep 
 
 ## [Unreleased]
 
-**Verification (3.1.0 candidate work, not yet released):** full suite green on Python 3.12 and Python 3.10; the measured triples and the recorded commit live in [docs/plan/BASELINE.md](docs/plan/BASELINE.md); `ruff check .` clean. The prior released line's CI figure was 3624 / 4 / 2. No 3.1.0 tag, GitHub Release or catalog re-pin has been made.
+**Verification (3.1.0 candidate work, not yet released):** full suite green on Python 3.12 and Python 3.10 at 3634 / 2 / 2; bare 3532 / 25 / 2 and digest 3533 / 24 / 2; CI **3632 / 4 / 2** projected by the host-pin relation (no CI run read yet); `ruff check .` clean; figures recorded in [docs/plan/BASELINE.md](docs/plan/BASELINE.md) and `docs/plan/suite_figures.json` at commit `b0150bd` on `feat/3.1.0-candidates` (PR #43). No 3.1.0 tag, GitHub Release or catalog re-pin has been made.
 
 ### Changed
 
