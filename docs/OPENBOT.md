@@ -162,24 +162,23 @@ It follows the shape OpenBot's catalog expects: one app, a `stdio` server with
 `command` and `args`, no `workingDirectory`, no secret value, and no `auth`
 fields because the server reads only local files.
 
-The listing is **submitted**: [nightly-labs/openbot#17784](https://github.com/nightly-labs/openbot/pull/17784),
-against the `v3.0.3` release. What the submission consisted of:
+The listing is **submitted**: [openbot-hub/openbot#37552](https://github.com/openbot-hub/openbot/pull/37552),
+for the `v3.1.0` release. What the submission consists of:
 
 1. publish a release that includes `em/mcp_server.py` and carries the wheel its
    release workflow attaches, so the listing's install line provides
    `entropicmem-mcp`;
 2. copy the bundle into
    `marketplace/plugin-catalog/plugins/entropicmem/plugin.json` in
-   `nightly-labs/openbot`;
+   `openbot-hub/openbot`;
 3. add `entropicmem` to `marketplace/plugin-catalog/catalog.json`;
 4. run `bun run marketplace:build:plugins` and commit the generated files;
 5. open the pull request.
 
 The marketplace review checks the listing against the code at the release it
-names, which is why the release came first: `v3.0.3`, whose workflow also speaks
-MCP to the built wheel before attaching it. The only open item on the pull
-request is OpenBot's CLA, a signature the contributor gives individually;
-nothing in the listing depends on it.
+names, which is why the release comes first: `v3.1.0`, whose workflow also speaks
+MCP to the built wheel before attaching it. The pull request is awaiting
+upstream review.
 
 ## 4. Verification
 

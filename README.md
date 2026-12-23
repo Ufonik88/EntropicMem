@@ -328,8 +328,8 @@ The server also runs from a checkout with
 
 Full guide: [docs/OPENBOT.md](docs/OPENBOT.md). Marketplace bundle:
 [`integrations/openbot/plugin.json`](integrations/openbot/plugin.json)
-(submitted: [nightly-labs/openbot#17784](https://github.com/nightly-labs/openbot/pull/17784),
-against the `v3.0.3` release).
+(listing PR: [openbot-hub/openbot#37552](https://github.com/openbot-hub/openbot/pull/37552),
+for the `v3.1.0` release).
 
 ## Security
 

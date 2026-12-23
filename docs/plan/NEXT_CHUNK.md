@@ -6,7 +6,8 @@
 this box is migrated to v3; the two 3.0.6 catalog PRs are open upstream; the docs
 archive is in `docs/plan/archive/`; the four 3.1.0 candidates are merged to
 `main` at `91a2ced` via PR #43 (code/test through `3bf34f6`, CI green on
-`91a2ced` 13/13 jobs).
+`91a2ced` 13/13 jobs); the 3.1.0 release is in progress from the docs tip
+(owner-approved 2026-12-23).
 The full old Part A/Part B record is preserved in
 [NEXT_CHUNK_HISTORY.md](archive/NEXT_CHUNK_HISTORY.md).
 
@@ -50,14 +51,14 @@ The full old Part A/Part B record is preserved in
   prune job run on a copy and live (safe no-op, zero rows); zero blank-profile rows;
   docs-size archive created under `docs/plan/archive/`.
 
-## Part B: next chunk — 3.1.0 release preparation (owner-gated)
+## Part B: next chunk — 3.1.0 release (owner-approved 2026-12-23; in progress)
 
 No new development chunk is queued. PR #43 is merged to `main` at `91a2ced`
 (13/13 checks green on the exact SHA; the figures record read CI on `2e07b5c`)
-and the next work is the owner-gated release:
+and the next work is the approved release:
 
-1. **Owner decision:** create annotated tag `v3.1.0`, publish the GitHub Release
-   with the workflow-built wheel/sdist, and open the Hermes/OpenBot catalog
+1. **Owner approved (2026-12-23):** annotated tag `v3.1.0`, GitHub Release
+   with the workflow-built wheel/sdist, and the Hermes/OpenBot catalog
    re-pin PRs from that release commit (the catalog review requires an exact
    40-hex pin and matching `provides_tools`/`provides_hooks`).
 2. Watch the two 3.0.6 external maintainer gates — Hermes #175010 and OpenBot
@@ -66,9 +67,8 @@ and the next work is the owner-gated release:
    coverage runs four of twelve job types; no real embedding backend on this
    box).
 
-A 3.1.0 tag/release/catalog re-pin is a separate owner decision after the
-candidate chunk has landed — the implementation and version preparation do not
-create a release.
+A 3.1.0 tag/release/catalog re-pin is now owner-approved (2026-12-23) and follows
+the release procedure in [MARKETPLACE.md](../MARKETPLACE.md) §3.
 
 ## Older plans and records
 

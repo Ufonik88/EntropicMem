@@ -4,7 +4,9 @@ All notable changes to EntropicMem are documented here. The format follows Keep 
 
 ## [Unreleased]
 
-**Verification (3.1.0 candidate work, not yet released):** full suite green on Python 3.12 and Python 3.10 at 3634 / 2 / 2; bare 3532 / 25 / 2 and digest 3533 / 24 / 2; CI **3632 / 4 / 2**, read from the `test (3.12)` job log of run `51262369426` on `2e07b5c` (all 13 jobs green); `ruff check .` clean; figures recorded in [docs/plan/BASELINE.md](docs/plan/BASELINE.md) and `docs/plan/suite_figures.json` at commit `3bf34f6` on `feat/3.1.0-candidates`, merged to `main` at `91a2ced` via PR #43 (all 13 checks green). No 3.1.0 tag, GitHub Release or catalog re-pin has been made.
+## [3.1.0] - 2026-12-23
+
+**Verification:** full suite green on Python 3.12 and Python 3.10 at 3634 / 2 / 2; bare 3532 / 25 / 2 and digest 3533 / 24 / 2; CI **3632 / 4 / 2**, read from the `test (3.12)` job log of run `51262369426` on `2e07b5c` (all 13 jobs green); `ruff check .` clean; figures recorded in [docs/plan/BASELINE.md](docs/plan/BASELINE.md) and `docs/plan/suite_figures.json` at commit `3bf34f6` on `feat/3.1.0-candidates`, merged to `main` at `91a2ced` via PR #43 (all 13 checks green). Release preflight on the release code (docs-only tip `cd66adf`): the 3.1.0 wheel and sdist build, the wheel carries both console scripts and the Hermes provider entry point, and a clean-venv MCP handshake lists the nine tools.
 
 ### Changed
 
@@ -12,7 +14,7 @@ All notable changes to EntropicMem are documented here. The format follows Keep 
 - **v3 retrieval is on by default.** `v3_retrieval_enabled()` returns true when `ENTROPICMEM_V3_RETRIEVAL` is unset; explicit false values (`0`, `false`, `off`, `no`, empty string) disable it and keep the golden-pinned v2 scoring path. The facade's `recall_with_relevance` and the provider's `PrefetchService` follow the same switch; v2 stores are unaffected.
 - **Fresh Hermes installs are created as v3 stores.** The provider opens a missing unencrypted store with `open_engine(..., create_v3=True)`, creating the v3 schema directly (profile `default`, answered by the new `V3Engine.profile_id()`). Existing v2 stores are still served as v2 and never migrated on open; CLI/eval callers keep the previous fresh-store default unless they opt in.
 - **Provider and CLI split by responsibility.** `em/provider/provider.py` keeps `EntropicMemProvider`, `_spawn`, `_open_engine`, the `ProviderHost`/`SMART_CONTEXT_DEFAULTS` re-exports and the §4.1 hook surface; the implementation now lives in `em/provider/base.py`, `config_mixin.py`, `prefetch_mixin.py`, `lifecycle_mixin.py` alongside `tools.py`. `scripts/entropicmem.py` keeps the standalone entrypoint, dispatch table and compatibility re-exports; the command implementations moved to `em/cli/common.py`, `commands_vault.py`, `commands_memory.py` and `commands_ops.py`. Public imports, CLI routes, tool schemas and behaviour are preserved, and the drift/packaging source-scan guards now scan every module.
-- **Version prepared as 3.1.0.** `em.__version__`, `plugin.yaml`, `SKILL.md`, the Orca manifest and the OpenBot listing bundle move to 3.1.0; the tag, GitHub Release and catalog re-pin remain owner decisions.
+- **Version prepared as 3.1.0.** `em.__version__`, `plugin.yaml`, `SKILL.md`, the Orca manifest and the OpenBot listing bundle move to 3.1.0; the owner approved the release on 2026-12-23 and the tag, GitHub Release and catalog re-pins are cut from the release commit.
 
 ### Fixed
 

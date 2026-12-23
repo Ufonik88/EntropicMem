@@ -41,11 +41,9 @@ Desktop installed. It is not something the marketplace installs for the user.
 
 ## Submitting to the OpenBot marketplace
 
-**Submitted**: [nightly-labs/openbot#17784](https://github.com/nightly-labs/openbot/pull/17784)
-carries this bundle. The only open item on it is the upstream CLA, which the
-contributor signs individually. The upstream repository is
-`nightly-labs/openbot`, and the catalog lives at
-`marketplace/plugin-catalog/`.
+**Submitted**: [openbot-hub/openbot#37552](https://github.com/openbot-hub/openbot/pull/37552)
+carries this bundle. The upstream repository is `openbot-hub/openbot`, and the
+catalog lives at `marketplace/plugin-catalog/`.
 
 1. Publish a release of this repo that contains `em/mcp_server.py`; its
    release workflow attaches the wheel, so the listing's install line gives
@@ -53,7 +51,7 @@ contributor signs individually. The upstream repository is
    name that tag, so the tag has to exist before the catalog PR.
 2. Copy this bundle to
    `marketplace/plugin-catalog/plugins/entropicmem/plugin.json` in a fresh
-   checkout of `nightly-labs/openbot`.
+   checkout of `openbot-hub/openbot`.
 3. Add `"entropicmem"` to `marketplace/plugin-catalog/catalog.json` (`order`,
    and `featured` only if the catalog maintainers choose it).
 4. Run `bun run marketplace:build:plugins` and commit the generated files with

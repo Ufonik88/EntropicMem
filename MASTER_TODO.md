@@ -1,15 +1,17 @@
 # EntropicMem — MASTER TODO
 
-> **2026-12-23: EntropicMem 3.0.6 is released (`v3.0.6` at `602e4aa`), the live
-> Hermes store on this box is cut over to v3, the two 3.0.6 catalog re-pin PRs
-> are open, and the four 3.1.0 candidates are merged to `main` at `91a2ced`
-> (PR #43).**
+> **2026-12-23: EntropicMem 3.1.0 is releasing from `main`.** The four 3.1.0
+> candidates are merged at `91a2ced` (PR #43) and this docs tip finalizes the
+> release (`v3.1.0` tag, GitHub Release, `release/3.1.x`). The two 3.0.6 catalog
+> re-pin PRs remain open upstream; the 3.1.0 re-pins follow the release.
 >
 > **Released:** tag `v3.0.6` and GitHub Release published; the release workflow
 > built and attached `entropicmem-3.0.6-py3-none-any.whl` and
 > `entropicmem-3.0.6.tar.gz`; every asset URL returns 200 and a fresh install in
 > an isolated `HERMES_HOME` reported the exact pin. `release/3.0.x` is at
-> `602e4aa` (protected, no force-push/deletion). No 3.1.0 tag or release exists.
+> `602e4aa` (protected, no force-push/deletion). The 3.1.0 release is cut from
+> this docs tip (preflight: 3.1.0 wheel and sdist build, nine-tool MCP handshake
+> in a clean venv).
 >
 > **Catalogs:** Hermes `NousResearch/hermes-agent#175010` re-pins `entropicmem`
 > from 3.0.4 to 3.0.6 (structural validator OK, pinned-source validation passed,
@@ -29,7 +31,7 @@
 > [`docs/plan/archive/`](docs/plan/archive/) on 2026-12-23; this page, the plan
 > summary, the next-chunk page and `CHANGELOG.md` are the live pages.
 
-**Last reconciled:** 2026-12-23, against branch `main` at `91a2ced` (3.1.0 candidates merged to `main` via PR #43; CI green on `91a2ced`, 13/13 jobs; 3.0.6 remains the latest release; 3.1.0 tag/release/catalog re-pin is an owner decision).
+**Last reconciled:** 2026-12-23, against branch `main` at `cd66adf` (3.1.0 candidates merged to `main` via PR #43 at `91a2ced`, CI green 13/13 jobs; the 3.1.0 release is cut from this docs tip; the 3.0.6 catalog re-pin PRs are still open upstream).
 
 ## The document-control rule (read this before working)
 
@@ -57,7 +59,10 @@ it has left the next agent to guess. This is enforced by
 
 ### Released line
 
-- **`v3.0.6`** is the latest release, tagged at `602e4aa` (the docs tip on
+- **`v3.1.0`** is the release being cut from this docs tip (2026-12-23):
+  annotated tag, GitHub Release with workflow-built wheel/sdist, and
+  `release/3.1.x` at the same commit.
+- **`v3.0.6`** is the 3.0.x release, tagged at `602e4aa` (the docs tip on
   `main`; the release manifests and install URLs are 3.0.6). `release/3.0.x`
   is fast-forwarded to the same commit and protected against force-push and
   deletion.
@@ -70,9 +75,10 @@ it has left the next agent to guess. This is enforced by
 
 ### Development line
 
-- `main` is at `91a2ced` (the 3.1.0 candidates merged fast-forward via PR #43;
-  before it the docs-archive PR #42 at `376df7d`, the 3.0.6 merge and release docs
-  at `55496df`/`602e4aa`, figures anchor `1d38579`). CI is green on `91a2ced`
+- `main` carries the 3.1.0 release docs on top of `cd66adf` (the 3.1.0
+  candidates merged fast-forward via PR #43 at `91a2ced`; before them the
+  docs-archive PR #42 at `376df7d`, the 3.0.6 merge and release docs at
+  `55496df`/`602e4aa`, figures anchor `1d38579`). CI is green on `91a2ced`
   (13/13 jobs, including identity-guard); the 3.12 figure of record lives in
   [`docs/plan/BASELINE.md`](docs/plan/BASELINE.md).
 - **PR #43 (merged at `91a2ced`)** — branch commits through code/test `3bf34f6` +
@@ -86,7 +92,7 @@ it has left the next agent to guess. This is enforced by
   default-on prefetch worker shutdown race (`_spawn` returns a joinable thread;
   service connections live outside the provider's `Store` registry) found as a
   CPython 3.10 segfault, and prepares version **3.1.0** in source and manifests.
-  The tag, GitHub Release and catalog re-pin remain owner decisions.
+  The owner approved the 3.1.0 release on 2026-12-23.
 - **Live host:** the real store is now v3; it is the host's `~/.hermes` store
   (1 fact, `default` profile). Backups are retained. The gateway was not
   restarted because EntropicMem is not among its enabled plugins; restart before
@@ -97,9 +103,9 @@ it has left the next agent to guess. This is enforced by
 The catalog pin is the release: the entry names an exact 40-hex commit. The
 procedure, prerequisites and pitfalls are in
 [docs/MARKETPLACE.md](docs/MARKETPLACE.md). Both 3.0.6 catalog PRs are external
-maintainer-review gates now; nothing else on this repo blocks them. The 3.1.0
-release and its catalog re-pin await the owner's decision after PR #43 has
-merged to `main`.
+maintainer-review gates now; nothing else on this repo blocks them. The owner
+approved the 3.1.0 release on 2026-12-23; its catalog re-pins are prepared from
+the release commit.
 
 ## What is done
 
@@ -134,11 +140,11 @@ merged to `main`.
 
 ## What is next
 
-1. **3.1.0 release (owner decision, not started):** annotated tag `v3.1.0`,
-   GitHub Release with workflow-built wheel/sdist, and the Hermes/OpenBot catalog
-   re-pin PRs from that release commit. PR #43 is already merged to `main` at
-   `91a2ced` with CI green; the version is prepared as 3.1.0 in source/manifests,
-   and no tag/release/catalog action has been taken.
+1. **3.1.0 release (owner-approved 2026-12-23, in progress):** annotated tag
+   `v3.1.0`, GitHub Release with workflow-built wheel/sdist, `release/3.1.x`,
+   and the Hermes/OpenBot catalog re-pin PRs from that release commit. PR #43 is
+   merged to `main` at `91a2ced` with CI green; the version is 3.1.0 in
+   source/manifests.
 2. **Watch the two catalog PRs** (#175010, #37552) for maintainer review; they
    are upstream gates, not local work.
 3. **Known gaps recorded from 3.0.6:** recurring-job seam coverage runs the four
@@ -165,14 +171,13 @@ or skip a test to clear red.
 ## Open blockers (owner-only)
 
 - **Upstream maintainer review** of Hermes catalog PR #175010 and OpenBot PR
-  #37552; no local action can merge them.
-- **Release of 3.1.0** (tag, GitHub Release, catalog re-pin after PR #43 lands):
-  not done; only 3.0.6 has been released in this pass.
+  #37552 (both 3.0.6), and of the 3.1.0 re-pins once the release is out; no local
+  action can merge them.
 - **Historical owner-only items** from the 3.0.6 plan were explicitly authorized
   and completed on 2026-12-23: live-store cutover, embeddings prune run,
   blank-profile check, docs-size cleanup and 3.1.0 candidate implementation.
-  The catalog PRs and any future 3.1.0 release remain public/upstream/owner
-  gates; PR #43 is merged and its `main` push checks are green.
+  The catalog PRs and the 3.1.0 release re-pins remain public/upstream gates;
+  PR #43 is merged and its `main` push checks are green.
 
 ## Archive and conventions
 
