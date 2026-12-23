@@ -41,7 +41,7 @@ is released from `release/3.0.x`.
   blank-profile warning.
 - **Docs archive PR #42** landed on `main` at `376df7d`; historical planning records
   are in `docs/plan/archive/` and the live pages are short.
-- **3.1.0 candidates on PR #43** (`feat/3.1.0-candidates`, code `b0150bd`): legacy
+- **3.1.0 candidates on PR #43** (`feat/3.1.0-candidates`, code `81c32b3`): legacy
   provider tool aliases removed, v3 retrieval on by default with an explicit off
   switch, fresh Hermes installs created as v3 while existing v2 stores stay v2, and
   the provider/CLI split by responsibility; version prepared as 3.1.0 in source and
@@ -96,9 +96,9 @@ Read [MASTER_TODO.md](../../MASTER_TODO.md) first, then this section, then the c
 | What | Where |
 |---|---|
 | **Released version** | **`v3.0.6`** tagged at `602e4aa`; GitHub Release published with workflow-built wheel and sdist; `release/3.0.x` fast-forwarded to `602e4aa` and protected. The Hermes catalog live entry remains 3.0.4 until PR #175010 merges; OpenBot listing PR #37552 is open. No 3.1.0 tag/release exists. |
-| **Development line** | `main` at `376df7d` (docs-archive PR #42); the 3.1.0 candidates are committed on `feat/3.1.0-candidates` at `b0150bd` (PR #43, docs/figures commit following), source version prepared 3.1.0. |
+| **Development line** | `main` at `376df7d` (docs-archive PR #42); the 3.1.0 candidates are committed on `feat/3.1.0-candidates` at `81c32b3` (PR #43, docs/figures commit following), source version prepared 3.1.0. |
 | **Last landed chunk** | **Docs archive PR #42 at `376df7d`** (fast-forward; historical records moved to `docs/plan/archive/`, live pages slimmed; docs/figures/cited-SHA guards green). Before it: 3.0.6 PR #39 merged at `55496df`, CI-portability fix `e53add1`, figures re-anchor `369688f`, read/allowlist `1d38579`, release docs `602e4aa`; implementation `1a667be`; cut from `310bcff`. All 13 PR #39 checks were green on the exact merge SHA. |
-| **In flight** | PR #43 (`feat/3.1.0-candidates` at `b0150bd` + docs/figures commit): 3.1.0 candidate implementation and version preparation; CI/merge pending at this writing. The live store is already v3; no live migration is pending. |
+| **In flight** | PR #43 (`feat/3.1.0-candidates` at `81c32b3` + docs/figures commit): 3.1.0 candidate implementation and version preparation; CI/merge pending at this writing. The live store is already v3; no live migration is pending. |
 | **Next piece of development** | Land PR #43 after green CI; then the owner-gated **3.1.0 release** (tag, GitHub Release, catalog re-pins) and monitoring the 3.0.6 catalog PRs. |
 | **Stage** | 3.0.6 is released; owner-gated host cleanup is done; docs archive is landed; 3.1.0 candidates are implemented on PR #43; 3.1.0 release/tag/catalog re-pin is the remaining owner decision. |
 
