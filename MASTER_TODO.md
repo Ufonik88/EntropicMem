@@ -3,7 +3,7 @@
 > **2026-12-23: EntropicMem 3.0.6 is released (`v3.0.6` at `602e4aa`), the live
 > Hermes store on this box is cut over to v3, the two catalog re-pin PRs are
 > open, and the four 3.1.0 candidates are implemented on PR #43
-> (`feat/3.1.0-candidates`, code `81c32b3`).**
+> (`feat/3.1.0-candidates`, code `3bf34f6`).**
 >
 > **Released:** tag `v3.0.6` and GitHub Release published; the release workflow
 > built and attached `entropicmem-3.0.6-py3-none-any.whl` and
@@ -29,7 +29,7 @@
 > [`docs/plan/archive/`](docs/plan/archive/) on 2026-12-23; this page, the plan
 > summary, the next-chunk page and `CHANGELOG.md` are the live pages.
 
-**Last reconciled:** 2026-12-23, against branch `feat/3.1.0-candidates` at `81c32b3` (3.1.0 candidates committed on PR #43; docs/figures commit follows; 3.0.6 remains the latest release).
+**Last reconciled:** 2026-12-23, against branch `feat/3.1.0-candidates` at `3bf34f6` (3.1.0 candidates implemented on PR #43; CI green on `2e07b5c` 13/13 jobs; merge is the remaining owner gate; 3.0.6 remains the latest release).
 
 ## The document-control rule (read this before working)
 
@@ -74,8 +74,9 @@ it has left the next agent to guess. This is enforced by
   and release docs at `55496df`/`602e4aa`, figures anchor `1d38579`). CI is green
   on the merged docs PR; the 3.12 figure of record lives in
   [`docs/plan/BASELINE.md`](docs/plan/BASELINE.md).
-- **PR #43** — `feat/3.1.0-candidates` at code commit `81c32b3` (followed by the
-  docs/figures stamp) — implements all four 3.1.0 candidates: legacy tool aliases
+- **PR #43** — `feat/3.1.0-candidates` at code/test commit `3bf34f6` (CI green on
+  `2e07b5c`, 13/13 jobs; docs/figures record at this branch tip) — implements all
+  four 3.1.0 candidates: legacy tool aliases
   removed (`Unknown tool`), v3 retrieval default-on with explicit false values
   keeping the golden legacy path, fresh Hermes installs creating v3 stores
   directly (existing v2 stores never migrated on open), and the
@@ -100,7 +101,7 @@ release and its catalog re-pin await the owner's decision after PR #43 lands.
 
 ## What is done
 
-- **3.1.0 candidates (PR #43, branch `feat/3.1.0-candidates`, code `81c32b3`, docs/figures commit following)** — all four cards implemented with tests and
+- **3.1.0 candidates (PR #43, branch `feat/3.1.0-candidates`, code through `3bf34f6`, CI green on `2e07b5c` 13/13 jobs)** — all four cards implemented with tests and
   `[Unreleased]` CHANGELOG entries: alias removal; default-on v3 retrieval;
   fresh Hermes installs as v3; provider/CLI split. Version prepared as 3.1.0;
   live docs (`README.md`, `docs/ARCHITECTURE.md`, `docs/UPGRADING.md`,
@@ -131,9 +132,9 @@ release and its catalog re-pin await the owner's decision after PR #43 lands.
 
 ## What is next
 
-1. **Land PR #43** after green CI on the exact head (branch-first, no tag
-   implied); read the PR's `test (3.12)` figure and replace the projected CI row
-   in [`docs/plan/BASELINE.md`](docs/plan/BASELINE.md) if one lands.
+1. **Land PR #43** after the owner merge gate (branch-first, no tag implied).
+   CI is green on `2e07b5c` (13/13 jobs) and its `test (3.12)` leg read the
+   figure already recorded in [`docs/plan/BASELINE.md`](docs/plan/BASELINE.md).
 2. **Watch the two catalog PRs** for maintainer review; they are upstream gates,
    not local work.
 3. **3.1.0 release (owner decision, not started):** annotated tag `v3.1.0`,

@@ -5,13 +5,14 @@
 **Status 2026-12-23:** 3.0.6 is released (`v3.0.6` at `602e4aa`); the live store on
 this box is migrated to v3; the two 3.0.6 catalog PRs are open upstream; the docs
 archive is in `docs/plan/archive/`; the four 3.1.0 candidates are implemented on
-PR #43 (`feat/3.1.0-candidates`, code `81c32b3`, docs/figures commit following).
+PR #43 (`feat/3.1.0-candidates`, code through `3bf34f6`, CI green on `2e07b5c`
+13/13 jobs; merge pending the owner gate).
 The full old Part A/Part B record is preserved in
 [NEXT_CHUNK_HISTORY.md](archive/NEXT_CHUNK_HISTORY.md).
 
 ## Part A: what just landed
 
-- **3.1.0 candidates, PR #43** (`feat/3.1.0-candidates`, code `81c32b3`):
+- **3.1.0 candidates, PR #43** (`feat/3.1.0-candidates`, code through `3bf34f6`, CI green on `2e07b5c`):
   1. **Legacy tool aliases removed** — `entropicmem_recall`, `_get`, `_query`,
      `_patch_core` and `_consolidate` answer `Unknown tool`; the nine-tool
      surface and `provides_tools`/`provides_hooks` are unchanged.
@@ -54,10 +55,10 @@ The full old Part A/Part B record is preserved in
 No new development chunk is queued. The next work is the release gate around
 PR #43:
 
-1. Confirm CI is green on the exact PR #43 head; land it fast-forward after the
-   gate. If the `test (3.12)` job reads a CI figure, replace the projected CI row
-   in [BASELINE.md](BASELINE.md) in a docs-only commit (the merge commit touches
-   `tests/`, so the re-stamp lands after the merge).
+1. Land PR #43 fast-forward after the owner merge gate. CI is already green on
+   `2e07b5c` (13/13 jobs), and the `test (3.12)` log read the figure now recorded
+   in [BASELINE.md](BASELINE.md); an ff-only landing adds no merge commit and
+   leaves the figures record valid.
 2. **Owner decision:** create annotated tag `v3.1.0`, publish the GitHub Release
    with the workflow-built wheel/sdist, and open the Hermes/OpenBot catalog
    re-pin PRs from that release commit (the catalog review requires an exact
