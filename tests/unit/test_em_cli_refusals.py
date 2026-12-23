@@ -64,7 +64,17 @@ def engine_bomb(monkeypatch):
     def _boom(*a, **k):
         raise AssertionError("_engine() was reached; the refusal must come first")
 
-    monkeypatch.setattr(entropicmem, "_engine", _boom)
+    # 3.1.0 split the commands into em/cli/*; each module bound the helper at
+    # import, so patch every binding (and the legacy re-export) to keep the
+    # ordering proof honest.
+    import em.cli.commands_memory as cli_memory
+    import em.cli.commands_ops as cli_ops
+    import em.cli.commands_vault as cli_vault
+    import em.cli.common as cli_common
+
+    for module in (cli_common, cli_memory, cli_ops, cli_vault, entropicmem):
+        if hasattr(module, "_engine"):
+            monkeypatch.setattr(module, "_engine", _boom)
 
 
 def on_v3(monkeypatch, path: Path):

@@ -124,20 +124,28 @@ def test_exposed_allowlist(clean_env, monkeypatch):
 
 
 def test_cli_serve_refuses_non_loopback_bind(export_dir, tmp_path, clean_env, monkeypatch, capsys):
+    import em.cli.commands_vault as cli_vault
     import entropicmem
 
-    monkeypatch.setattr(entropicmem, "_resolve_env",
-                        lambda: (tmp_path / "vault", tmp_path / "index.db"))
+    def resolve():
+        return tmp_path / "vault", tmp_path / "index.db"
+
+    monkeypatch.setattr(cli_vault, "_resolve_env", resolve)
+    monkeypatch.setattr(entropicmem, "_resolve_env", resolve)
     args = SimpleNamespace(graph_command="serve", dir=str(export_dir), port=0, bind="0.0.0.0")
     assert entropicmem.cmd_graph(args) == 2
     assert "ENTROPICMEM_GRAPH_EXPOSE" in capsys.readouterr().err
 
 
 def test_cli_serve_uses_hardened_server(export_dir, tmp_path, clean_env, monkeypatch, capsys):
+    import em.cli.commands_vault as cli_vault
     import entropicmem
 
-    monkeypatch.setattr(entropicmem, "_resolve_env",
-                        lambda: (tmp_path / "vault", tmp_path / "index.db"))
+    def resolve():
+        return tmp_path / "vault", tmp_path / "index.db"
+
+    monkeypatch.setattr(cli_vault, "_resolve_env", resolve)
+    monkeypatch.setattr(entropicmem, "_resolve_env", resolve)
     built = {}
     real = graph_static.make_server
 
