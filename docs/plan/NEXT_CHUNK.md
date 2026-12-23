@@ -4,15 +4,15 @@
 
 **Status 2026-12-23:** 3.0.6 is released (`v3.0.6` at `602e4aa`); the live store on
 this box is migrated to v3; the two 3.0.6 catalog PRs are open upstream; the docs
-archive is in `docs/plan/archive/`; the four 3.1.0 candidates are implemented on
-PR #43 (`feat/3.1.0-candidates`, code through `3bf34f6`, CI green on `2e07b5c`
-13/13 jobs; merge pending the owner gate).
+archive is in `docs/plan/archive/`; the four 3.1.0 candidates are merged to
+`main` at `91a2ced` via PR #43 (code/test through `3bf34f6`, CI green on
+`91a2ced` 13/13 jobs).
 The full old Part A/Part B record is preserved in
 [NEXT_CHUNK_HISTORY.md](archive/NEXT_CHUNK_HISTORY.md).
 
 ## Part A: what just landed
 
-- **3.1.0 candidates, PR #43** (`feat/3.1.0-candidates`, code through `3bf34f6`, CI green on `2e07b5c`):
+- **3.1.0 candidates, PR #43**, merged fast-forward at `91a2ced` (code/test through `3bf34f6`, CI green on `2e07b5c`/`91a2ced`):
   1. **Legacy tool aliases removed** — `entropicmem_recall`, `_get`, `_query`,
      `_patch_core` and `_consolidate` answer `Unknown tool`; the nine-tool
      surface and `provides_tools`/`provides_hooks` are unchanged.
@@ -52,26 +52,23 @@ The full old Part A/Part B record is preserved in
 
 ## Part B: next chunk — 3.1.0 release preparation (owner-gated)
 
-No new development chunk is queued. The next work is the release gate around
-PR #43:
+No new development chunk is queued. PR #43 is merged to `main` at `91a2ced`
+(13/13 checks green on the exact SHA; the figures record read CI on `2e07b5c`)
+and the next work is the owner-gated release:
 
-1. Land PR #43 fast-forward after the owner merge gate. CI is already green on
-   `2e07b5c` (13/13 jobs), and the `test (3.12)` log read the figure now recorded
-   in [BASELINE.md](BASELINE.md); an ff-only landing adds no merge commit and
-   leaves the figures record valid.
-2. **Owner decision:** create annotated tag `v3.1.0`, publish the GitHub Release
+1. **Owner decision:** create annotated tag `v3.1.0`, publish the GitHub Release
    with the workflow-built wheel/sdist, and open the Hermes/OpenBot catalog
    re-pin PRs from that release commit (the catalog review requires an exact
    40-hex pin and matching `provides_tools`/`provides_hooks`).
-3. Watch the three external maintainer gates: Hermes #175010, OpenBot #37552,
-   and the future 3.1.0 re-pin PRs. None is local work.
-4. Known gaps from 3.0.6 remain recorded in MASTER_TODO (recurring-job seam
+2. Watch the two 3.0.6 external maintainer gates — Hermes #175010 and OpenBot
+   #37552 — and the future 3.1.0 re-pin PRs. None is local work.
+3. Known gaps from 3.0.6 remain recorded in MASTER_TODO (recurring-job seam
    coverage runs four of twelve job types; no real embedding backend on this
    box).
 
-A 3.1.0 tag/release/catalog re-pin is a separate owner decision after PR #43
-lands — the candidate implementation and version preparation do not create a
-release.
+A 3.1.0 tag/release/catalog re-pin is a separate owner decision after the
+candidate chunk has landed — the implementation and version preparation do not
+create a release.
 
 ## Older plans and records
 
