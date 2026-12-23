@@ -29,9 +29,9 @@ irreversible decision.
 - **`main`** — the 3.x development line (`em/__init__.py` is the single source
   for the current version; 3.1.0 candidate work is prepared here). All
   development happens here. Protected: no force-push, no deletion.
-- **`release/3.0.x`** — the current released line, protected. It carries the
-  published 3.0 tags (newest in `CHANGELOG.md`); the Hermes catalog currently
-  pins **3.0.4** (live check in §4).
+- **`release/3.1.x`** — the current released line (`v3.1.0` at `98ed0b1`),
+  protected. **`release/3.0.x`** carries the published 3.0 tags (`v3.0.6`
+  newest); the Hermes catalog currently pins **3.0.4** (live check in §4).
 - **`release/2.8.x`** — the previous released line, tip `7e02412` = **v2.8.1**,
   protected and frozen. Kept for its existing pins and history.
 - The remote carries `main`, `release/3.0.x`, `release/2.8.x` (plus any active
@@ -76,9 +76,9 @@ irreversible decision.
    `provides_tools`/`provides_hooks`, outside a release that also re-pins the
    catalog entry.** The planned `entropicmem_patch_core_memory` never existed —
    EM-404 made `entropicmem_patch_core` a legacy alias to `entropicmem_profile`
-   (corrected 2026-10-28). The five legacy aliases are removed in the 3.1.0
-   source (candidate work); the removal reaches users only when 3.1.0 is tagged
-   and the catalog entry is re-pinned to that release.
+   (corrected 2026-10-28). The five legacy aliases are removed in 3.1.0
+   (`v3.1.0`); the removal reaches catalog users only when a re-pin to 3.1.0
+   merges.
 3. **A chunk of work leaves the Marketplace entry untouched** unless that chunk
    *is* a release.
 4. All SHA-pinned fields move together on a re-pin — `sha`, `docs_url`, `image`,
@@ -144,14 +144,16 @@ Do not assume the entry matches this doc — check it:
   -H "Accept: application/vnd.github.raw"
 ```
 
-**Last verified 2026-12-22:** entry `entropicmem`, **version 3.0.4, pinned at
+**Last verified 2026-12-23** (read from upstream `main`'s
+`plugin-catalog/entropicmem.yaml` while preparing the re-pins): entry
+`entropicmem`, **version 3.0.4, pinned at
 `f406ef42db4683dee172bc4a2da7cc01637eb098`**, subdir `plugins/entropicmem`,
 maintainer `Ufonik88`, tier `community`, `requires_hermes: ">=0.21.6"`, and
 capabilities matching `plugin.yaml` exactly (9 `provides_tools`, 6
 `provides_hooks`). That SHA is the `v3.0.4` tag commit on `release/3.0.x`.
-The 3.0.6 release exists in the repo and its re-pin PR,
-`NousResearch/hermes-agent#175010`, is open awaiting upstream review; the 3.1.0
-release and its catalog re-pin remain a separate owner decision.
+`v3.0.6` and `v3.1.0` are released; their re-pin PRs,
+`NousResearch/hermes-agent#175010` (3.0.6) and `#175149` (3.1.0), plus the
+OpenBot listing `openbot-hub/openbot#37552` (3.1.0), await upstream review.
 
 ---
 

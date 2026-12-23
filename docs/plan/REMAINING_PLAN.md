@@ -48,10 +48,9 @@ is released from `release/3.0.x`.
   manifests. The default-on prefetch worker shutdown race found during the chunk is
   fixed (joinable `_spawn` thread; service-owned connections). Figures and verification
   are in [BASELINE.md](BASELINE.md).
-- **3.1.0 release in progress (owner-approved 2026-12-23)** from `main`: the
-  `v3.1.0` tag, GitHub Release and `release/3.1.x` are cut from the release
-  docs tip; the catalog re-pins follow. No 3.1.0 release existed before this
-  pass.
+- **3.1.0 is released** (`v3.1.0` at `98ed0b1`, 2026-12-23): GitHub Release with
+  the workflow-built wheel/sdist, `release/3.1.x` at the same commit and
+  protected. The catalog re-pins are open: Hermes #175149, OpenBot #37552.
 
 ## 3. How work is done (short form)
 
@@ -68,14 +67,9 @@ is released from `release/3.0.x`.
 
 ## 6. What is left
 
-1. **3.1.0 release (owner-approved 2026-12-23, in progress)** — annotated tag
-   `v3.1.0`, GitHub Release with workflow-built wheel/sdist, `release/3.1.x`,
-   and the Hermes/OpenBot catalog re-pin PRs from that release commit. The
-   candidate code is merged to `main` at `91a2ced` and version 3.1.0 is in
-   source/manifests.
-2. **Upstream catalog review** of `NousResearch/hermes-agent#175010` and
-   `openbot-hub/openbot#37552` (not local work).
-3. **Known gaps from 3.0.6** — recurring-job seam coverage runs four of twelve
+1. **Catalog re-pin review** of `NousResearch/hermes-agent#175010` (3.0.6),
+   `#175149` (3.1.0) and `openbot-hub/openbot#37552` (3.1.0) (not local work).
+2. **Known gaps from 3.0.6** — recurring-job seam coverage runs four of twelve
    `KNOWN_JOB_TYPES`; no real embedding backend is installed on this box.
 
 ## 8. Budgets and gates
@@ -94,16 +88,16 @@ is released from `release/3.0.x`.
 Read [MASTER_TODO.md](../../MASTER_TODO.md) first, then this section, then the current
 `NEXT_CHUNK.md` and the archive for history.
 
-### State as of 2026-12-23 (reconciled against `main` and PR #43; released line `v3.0.6`; catalogs open upstream)
+### State as of 2026-12-23 (reconciled against `main` and PR #43; released line `v3.1.0`; catalogs open upstream)
 
 | What | Where |
 |---|---|
-| **Released version** | **`v3.0.6`** tagged at `602e4aa`; GitHub Release published with workflow-built wheel and sdist; `release/3.0.x` fast-forwarded to `602e4aa` and protected. The Hermes catalog live entry remains 3.0.4 until PR #175010 merges; OpenBot listing PR #37552 is open. The 3.1.0 release is being cut from the docs tip on top of `cd66adf`. |
-| **Development line** | `main` at `cd66adf` carries the 3.1.0 release docs (3.1.0 candidates merged fast-forward via PR #43 at `91a2ced`; code/test through `3bf34f6`; prior docs archive at `376df7d`), source version 3.1.0. CI is green on `91a2ced` (13/13 jobs); the 3.12 figure of record lives in [BASELINE.md](BASELINE.md). |
-| **Last landed chunk** | **3.1.0 candidates (PR #43), merged fast-forward at `91a2ced`** — legacy tool aliases removed, v3 retrieval default-on with explicit off switch, fresh Hermes installs as v3 while existing v2 stays v2, provider/CLI responsibility split, default-on prefetch worker shutdown race fixed, version prepared 3.1.0, docs/tests updated. Code/test through `3bf34f6`, CI read on `2e07b5c`, all 13 checks green on `91a2ced`; eight test cases added over 3.0.6. Before it: docs archive PR #42 at `376df7d`, 3.0.6 PR #39 merged at `55496df`, CI-portability fix `e53add1`, figures re-anchor `369688f`, read/allowlist `1d38579`, release docs `602e4aa`, implementation `1a667be`, cut from `310bcff`. |
-| **In flight** | **3.1.0 release** (owner-approved 2026-12-23): tag, GitHub Release, `release/3.1.x` and the catalog re-pins from the release commit. PR #43 merged to `main` at `91a2ced` with all 13 checks green. The live store is already v3; no live migration is pending. |
-| **Next piece of development** | The 3.1.0 catalog re-pins after the release, and monitoring the 3.0.6 catalog PRs; no new software chunk is queued. |
-| **Stage** | 3.0.6 is released; docs archive is landed; 3.1.0 candidates are merged at `91a2ced`; the 3.1.0 release is in progress from the docs tip; catalog PRs are at upstream review. |
+| **Released version** | **`v3.1.0`** tagged at `98ed0b1` (2026-12-23); GitHub Release published with the workflow-built wheel and sdist; `release/3.1.x` at the same commit and protected. **`v3.0.6`** is previous, tagged at `602e4aa` with `release/3.0.x` protected. The Hermes catalog live entry remains 3.0.4 until PR #175010 or #175149 merges; OpenBot listing PR #37552 is at 3.1.0. |
+| **Development line** | `main` at `98ed0b1` carries the post-release docs (the `v3.1.0` release commit; 3.1.0 candidates merged fast-forward via PR #43 at `91a2ced`; code/test through `3bf34f6`; prior docs archive at `376df7d`), source version 3.1.0. CI is green on `91a2ced` and `98ed0b1` (13/13 jobs); the 3.12 figure of record lives in [BASELINE.md](BASELINE.md). |
+| **Last landed chunk** | **Release 3.1.0** (`v3.1.0` at `98ed0b1`) after **3.1.0 candidates (PR #43), merged fast-forward at `91a2ced`** — legacy tool aliases removed, v3 retrieval default-on with explicit off switch, fresh Hermes installs as v3 while existing v2 stays v2, provider/CLI responsibility split, default-on prefetch worker shutdown race fixed, version prepared 3.1.0, docs/tests updated. Code/test through `3bf34f6`, CI read on `2e07b5c`, all 13 checks green on `91a2ced`; eight test cases added over 3.0.6. Before it: docs archive PR #42 at `376df7d`, 3.0.6 PR #39 merged at `55496df`, CI-portability fix `e53add1`, figures re-anchor `369688f`, read/allowlist `1d38579`, release docs `602e4aa`, implementation `1a667be`, cut from `310bcff`. |
+| **In flight** | **Nothing in flight.** The 3.1.0 release is published; the catalog PRs (#175010, #175149, #37552) are upstream review gates. The live store is already v3; no live migration is pending. |
+| **Next piece of development** | Catalog re-pin review only; no new software chunk is queued. |
+| **Stage** | 3.1.0 is released; 3.0.6 remains available; the catalog re-pins await upstream review. |
 
 ### Pre-flight before touching anything
 
@@ -131,11 +125,9 @@ env -u ENTROPICMEM_MEMORY_DB -u ENTROPICMEM_INDEX_DB -u ENTROPICMEM_VAULT_PATH \
 
 1. Read the current `NEXT_CHUNK.md` Part B and `MASTER_TODO.md`; confirm the tree is
    clean and CI on `main` is green.
-2. 3.1.0 release: the owner approved it on 2026-12-23. Follow
-   [MARKETPLACE.md](../MARKETPLACE.md) §3: release line, tag, GitHub Release,
-   then catalog re-pins from the release commit. PR #43 is merged at `91a2ced`
-   and the figures record is stamped.
-3. Watch the existing catalog PRs (#175010, #37552) for upstream review.
+2. Catalog re-pins are open (#175010, #175149, #37552); watch them for
+   upstream review. PR #43 is merged at `91a2ced`, the figures record is
+   stamped, and `v3.1.0` is released at `98ed0b1`.
 
 ### If a gate goes red
 

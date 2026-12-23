@@ -51,24 +51,24 @@ The full old Part A/Part B record is preserved in
   prune job run on a copy and live (safe no-op, zero rows); zero blank-profile rows;
   docs-size archive created under `docs/plan/archive/`.
 
-## Part B: next chunk — 3.1.0 release (owner-approved 2026-12-23; in progress)
+## Part B: next chunk — 3.1.0 released 2026-12-23
 
 No new development chunk is queued. PR #43 is merged to `main` at `91a2ced`
 (13/13 checks green on the exact SHA; the figures record read CI on `2e07b5c`)
-and the next work is the approved release:
+and the release is published:
 
-1. **Owner approved (2026-12-23):** annotated tag `v3.1.0`, GitHub Release
-   with the workflow-built wheel/sdist, and the Hermes/OpenBot catalog
-   re-pin PRs from that release commit (the catalog review requires an exact
-   40-hex pin and matching `provides_tools`/`provides_hooks`).
-2. Watch the two 3.0.6 external maintainer gates — Hermes #175010 and OpenBot
-   #37552 — and the future 3.1.0 re-pin PRs. None is local work.
+1. **Released (2026-12-23, owner-approved):** annotated tag `v3.1.0` at
+   `98ed0b1`, GitHub Release with the workflow-built wheel/sdist,
+   `release/3.1.x` protected, and the Hermes/OpenBot catalog re-pin PRs
+   (Hermes #175149, OpenBot #37552 at 3.1.0; the 3.0.6 PR #175010 stays open).
+2. Watch the upstream maintainer gates — Hermes #175010/#175149 and OpenBot
+   #37552. None is local work.
 3. Known gaps from 3.0.6 remain recorded in MASTER_TODO (recurring-job seam
    coverage runs four of twelve job types; no real embedding backend on this
    box).
 
-A 3.1.0 tag/release/catalog re-pin is now owner-approved (2026-12-23) and follows
-the release procedure in [MARKETPLACE.md](../MARKETPLACE.md) §3.
+The release followed the procedure in [MARKETPLACE.md](../MARKETPLACE.md) §3;
+the catalog re-pins await upstream review.
 
 ## Older plans and records
 
