@@ -57,7 +57,10 @@ def _seed(env):
         eng.remember(text, domain="Knowledge")
     note = env.vault / "Knowledge" / "Note.md"
     note.parent.mkdir(parents=True, exist_ok=True)
-    note.write_text("# Note\n\nhello vault", encoding="utf-8")
+    note.write_text(
+        '---\nentropic_id: "0123456789abcdef"\n---\n\n# Note\n\nhello vault\n',
+        encoding="utf-8",
+    )
     conn = sqlite3.connect(str(env.index_db))
     conn.execute("CREATE TABLE t (x)")
     conn.execute("INSERT INTO t VALUES (1)")
@@ -104,7 +107,7 @@ def test_export_wipe_import_recall_equal(env, tmp_path):
     assert after_recall == before_recall
     # vault + index restored too
     assert (env.vault / "Knowledge" / "Note.md").read_text(encoding="utf-8") == (
-        "# Note\n\nhello vault"
+        '---\nentropic_id: "0123456789abcdef"\n---\n\n# Note\n\nhello vault\n'
     )
     conn = sqlite3.connect(str(env.index_db))
     assert conn.execute("SELECT x FROM t").fetchone()[0] == 1

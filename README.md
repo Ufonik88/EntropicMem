@@ -29,7 +29,7 @@ A Hermes Agent memory provider and skill delivering a complete, standalone knowl
 | **Index** | Vault FTS5 plus graph edges powering cited retrieval |
 | **Visual graph** | Self-contained D3 galaxy HTML export with lazy wikilink resolution |
 | **MemoryProvider plugin** | 9 `entropicmem_*` tools and 6 lifecycle hooks wired into Hermes |
-| **MCP server** | The same nine tools over stdio for OpenBot and other MCP clients, with no network call by default (optional Sentry error reporting is off unless `SENTRY_DSN` is set) |
+| **MCP server** | The same nine tools over stdio for OpenBot and other MCP clients, with no network call by default (optional Sentry error reporting is off unless both `SENTRY_DSN` and the explicit `ENTROPICMEM_ERROR_REPORTING=1` plugin reporting consent are set) |
 
 ## The v3 Line
 
@@ -96,7 +96,7 @@ The agent fetches the repo, installs the skill and plugin, bootstraps the vault,
 ### Option C: `pip install` from the release wheel (engine + provider in one distribution)
 
 ```bash
-pip install https://github.com/Ufonik88/EntropicMem/releases/download/v3.1.0/entropicmem-3.1.0-py3-none-any.whl
+pip install https://github.com/Ufonik88/EntropicMem/releases/download/v3.1.1/entropicmem-3.1.1-py3-none-any.whl
 ```
 
 The wheel and the sdist are attached to every release by
@@ -144,7 +144,7 @@ brew install uv        # macOS; see uv's install page for Linux and Windows
 `https://github.com/Ufonik88/EntropicMem` → install and enable, then turn the
 server on under **Settings → MCP servers → From plugins**. The first launch
 builds the package once;
-`uvx --from "git+https://github.com/Ufonik88/EntropicMem@v3.1.0" entropicmem-mcp --version`
+`uvx --from "git+https://github.com/Ufonik88/EntropicMem@v3.1.1" entropicmem-mcp --version`
 pre-warms it. Full notes, the store location and the manual fallback:
 [docs/ORCA.md](docs/ORCA.md).
 
@@ -313,9 +313,9 @@ OpenBot connects over a local MCP stdio server that exposes the same nine
 `entropicmem_*` tools. Nothing leaves the computer, and no key is needed:
 
 ```bash
-pipx install https://github.com/Ufonik88/EntropicMem/releases/download/v3.1.0/entropicmem-3.1.0-py3-none-any.whl
+pipx install https://github.com/Ufonik88/EntropicMem/releases/download/v3.1.1/entropicmem-3.1.1-py3-none-any.whl
 # or, with git on the machine:
-pipx install "git+https://github.com/Ufonik88/EntropicMem@v3.1.0"
+pipx install "git+https://github.com/Ufonik88/EntropicMem@v3.1.1"
 ```
 
 Then, in OpenBot: **Settings → MCP servers → Connect to a custom MCP**. Name it
@@ -329,7 +329,7 @@ The server also runs from a checkout with
 Full guide: [docs/OPENBOT.md](docs/OPENBOT.md). Marketplace bundle:
 [`integrations/openbot/plugin.json`](integrations/openbot/plugin.json)
 (listing PR: [openbot-hub/openbot#37552](https://github.com/openbot-hub/openbot/pull/37552),
-for the `v3.1.0` release).
+opened at `v3.1.0`; this repo's bundle now names `v3.1.1`).
 
 ## Security
 
@@ -341,7 +341,7 @@ for the `v3.1.0` release).
 - **Destructive gates:** `forget` and `consolidate` require `--confirm`; both auto-backup before running.
 - **Forget removes the vault copy too:** `entropicmem_forget` / `entropicmem forget --confirm` removes the generated Markdown note (only when it is still agent-written and unchanged) and its index rows, and returns `vault_note_kept` or a warning if a human-edited note was left in place. The v3 store row moves to the terminal `deleted` state and stops being recalled; backups and version/audit history keep their copies.
 - **Transcript storage and retention (v3):** when `formation.mode` is not `off`, the provider appends redacted user/assistant text to `transcript_chunks` so the extraction jobs can read sealed windows; with the default `formation.mode: off` nothing is captured. Secrets are removed before storage, and the `maintenance` job deletes chunks older than `privacy.transcript_retention_days` (default 30), keeping chunks for sessions that still have an unsummarised episode.
-- **Encryption at rest (opt-in):** `entropicmem security enable` checkpoints the WAL and encrypts `memory.db`, the configured vault and every file under `backups/`, then removes the derived `index.db` (rebuild with `entropicmem index refresh` after disabling). While the marker exists, the store refuses to open or be created and the provider fails soft with no memory; `security disable` refuses to overwrite an existing plaintext `memory.db`. See [docs/BACKUP_RESTORE.md](docs/BACKUP_RESTORE.md).
+- **Encryption at rest (opt-in):** `entropicmem security enable` checkpoints the WAL and encrypts `memory.db`, EntropicMem-owned vault files (seeded files, generated maps/projection pages, and notes carrying an EntropicMem frontmatter key or auto-section marker) and owned backups under `backups/`, then removes the derived `index.db` (rebuild with `entropicmem index refresh` after disabling). Unrelated vault notes, foreign `*.enc` files and hand-made backup files are left alone; every target is collision-checked before anything changes. While the marker exists, the store refuses to open or be created and the provider fails soft with no memory; `security disable` refuses to overwrite an existing plaintext file at any restore target. See [docs/BACKUP_RESTORE.md](docs/BACKUP_RESTORE.md).
 - **Audit log:** every write is append-only audited.
 - **Backups:** AES-256-CBC encrypted before cloud upload. See [docs/BACKUP_RESTORE.md](docs/BACKUP_RESTORE.md).
 
@@ -357,7 +357,7 @@ EntropicMem's memory engine, vault and Hermes integration run locally and make n
 | Graph HTML (`graph export`) | when you open the exported file | the browser loads D3 (d3js.org), marked (cdn.jsdelivr.net) and fonts (fonts.googleapis.com, fonts.gstatic.com) |
 | `graph serve` / graph server | when you start it | none outbound; serves on loopback only by default |
 | Encrypted backup upload | when you run the backup job | your configured rclone remote |
-| Optional Sentry error reporting (MCP server) | only when `SENTRY_DSN` is set | your configured Sentry project endpoint (exception type/message/stack and MCP method only; never tool arguments or results) |
+| Optional Sentry error reporting (MCP server) | only when both `SENTRY_DSN` and explicit `ENTROPICMEM_ERROR_REPORTING=1` consent are set | your configured Sentry project endpoint (exception type/message/stack and MCP method only; never tool arguments or results) |
 
 Also: the shared publish store lives at `$HERMES_HOME/entropicmem-shared/` (the root home in profile mode), and `graph export` writes to `./export` in the current directory unless you pass `--output-dir`.
 

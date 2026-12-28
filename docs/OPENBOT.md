@@ -3,8 +3,9 @@
 EntropicMem runs as a **local MCP server** inside OpenBot. The server speaks the
 MCP stdio transport, reuses the same nine tools as the Hermes provider, and
 stores everything under a directory you choose. It adds no network call by
-default; optional Sentry error reporting is off unless `SENTRY_DSN` is set (see
-[SETUP.md §7](../SETUP.md#7-error-reporting-optional)).
+default; optional Sentry error reporting is off unless both `SENTRY_DSN` and
+the explicit plugin reporting consent `ENTROPICMEM_ERROR_REPORTING=1` are set
+(see [SETUP.md §7](../SETUP.md#7-error-reporting-optional)).
 
 This page covers three things:
 
@@ -19,11 +20,11 @@ This page covers three things:
 The MCP entry point is the `entropicmem-mcp` console script:
 
 ```bash
-pipx install https://github.com/Ufonik88/EntropicMem/releases/download/v3.1.0/entropicmem-3.1.0-py3-none-any.whl
+pipx install https://github.com/Ufonik88/EntropicMem/releases/download/v3.1.1/entropicmem-3.1.1-py3-none-any.whl
 # or, with git on the machine:
-pipx install "git+https://github.com/Ufonik88/EntropicMem@v3.1.0"
+pipx install "git+https://github.com/Ufonik88/EntropicMem@v3.1.1"
 # or, in a project venv:
-python3 -m pip install https://github.com/Ufonik88/EntropicMem/releases/download/v3.1.0/entropicmem-3.1.0-py3-none-any.whl
+python3 -m pip install https://github.com/Ufonik88/EntropicMem/releases/download/v3.1.1/entropicmem-3.1.1-py3-none-any.whl
 ```
 
 The wheel is attached to the release by `.github/workflows/release.yml`; the
@@ -60,8 +61,10 @@ stderr. If the command is not found, the install step above was not on the
 `PATH` OpenBot uses — use the absolute path.
 
 Optional Sentry error reporting is the one network exception: it is off unless
-`SENTRY_DSN` is set, and sends only exception type/message/stack, the MCP
-method, release and environment — never tool arguments or results. See
+both `SENTRY_DSN` and the explicit plugin reporting consent
+`ENTROPICMEM_ERROR_REPORTING=1` are set, and sends only exception
+type/message/stack, the MCP method, release and environment — never tool
+arguments or results. See
 [SETUP.md §7](../SETUP.md#7-error-reporting-optional).
 
 ### Protocol and transport
@@ -163,7 +166,8 @@ It follows the shape OpenBot's catalog expects: one app, a `stdio` server with
 fields because the server reads only local files.
 
 The listing is **submitted**: [openbot-hub/openbot#37552](https://github.com/openbot-hub/openbot/pull/37552),
-for the `v3.1.0` release. What the submission consists of:
+opened for the `v3.1.0` release; the bundle in this repo names `v3.1.1` and
+needs the same re-pin as the Hermes catalog. What the submission consists of:
 
 1. publish a release that includes `em/mcp_server.py` and carries the wheel its
    release workflow attaches, so the listing's install line provides
@@ -176,7 +180,7 @@ for the `v3.1.0` release. What the submission consists of:
 5. open the pull request.
 
 The marketplace review checks the listing against the code at the release it
-names, which is why the release comes first: `v3.1.0`, whose workflow also speaks
+names, which is why the release comes first: `v3.1.1`, whose workflow also speaks
 MCP to the built wheel before attaching it. The pull request is awaiting
 upstream review.
 

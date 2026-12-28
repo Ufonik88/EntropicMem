@@ -87,14 +87,15 @@ python3 ~/.hermes/plugins/entropicmem/scripts/entropicmem.py --check-deps
 
 ## 7. Error Reporting (optional)
 
-The MCP server can report unhandled request and startup errors to Sentry. It is off until `SENTRY_DSN` is set, and the reporter is stdlib-only, so this adds no package to the install.
+The MCP server can report unhandled request and startup errors to Sentry. It needs two separate opt-ins: `SENTRY_DSN` and the plugin's own reporting consent `ENTROPICMEM_ERROR_REPORTING=1` (a DSN inherited from another tool is not consent). The reporter is stdlib-only, so this adds no package to the install.
 
 ```bash
 # keep this out of the vault and out of git; 0600 is enough
 cat >> ~/.config/entropicmem/sentry.env <<'ENVENTRY'
 SENTRY_DSN="https://<public-key>@<host>/<project-id>"
+ENTROPICMEM_ERROR_REPORTING="1"   # explicit plugin reporting consent
 SENTRY_ENVIRONMENT="production"
-# SENTRY_RELEASE="entropicmem@3.1.0"   # default: the package version
+# SENTRY_RELEASE="entropicmem@3.1.1"   # default: the package version
 ENVENTRY
 chmod 600 ~/.config/entropicmem/sentry.env
 ```

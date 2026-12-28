@@ -23,14 +23,18 @@ except ImportError:
 pytestmark = pytest.mark.skipif(not _CRYPTO, reason="cryptography not installed")
 
 
+def _owned_note(text: str) -> str:
+    return f'---\nentropic_id: "0123456789abcdef"\n---\n\n{text}\n'
+
+
 def _build_tree(tmp_path: Path) -> Path:
     db = tmp_path / "memory.db"
     db.write_text("db content")
     (tmp_path / "memory.db-wal").write_text("wal content")
     vault = tmp_path / "vault"
     vault.mkdir()
-    (vault / "a.md").write_text("vault note a")
-    (vault / "b.md").write_text("vault note b")
+    (vault / "a.md").write_text(_owned_note("vault note a"))
+    (vault / "b.md").write_text(_owned_note("vault note b"))
     return db
 
 

@@ -24,6 +24,7 @@ if str(_SCRIPT_DIR) not in sys.path:
 
 from em.store.db import open_db  # noqa: E402 (audit verify opens read-only)
 from em.util.fsperm import chmod_posix  # noqa: E402 (private capsule mode)
+from em_internal.ownership import owned_vault_files, vault_owned_content  # noqa: E402
 from em_internal.vault import (  # noqa: E402
     hermes_home_path,
 )
@@ -211,9 +212,7 @@ def export_capsule(output: Path) -> dict:
 
         has_vault = vault_path.is_dir()
         if has_vault:
-            for p in sorted(vault_path.rglob("*")):
-                if not p.is_file() or p.is_symlink():
-                    continue
+            for p in owned_vault_files(vault_path):
                 arcname = "vault/" + p.relative_to(vault_path).as_posix()
                 tar.add(str(p), arcname=arcname)
                 files[arcname] = {"sha256": _sha256_file(p), "size": p.stat().st_size}
@@ -358,6 +357,45 @@ def import_capsule(capsule_path: Path, *, trust_unverified: bool = False) -> dic
                 finally:
                     version_conn.close()
 
+            # Restore only EntropicMem-owned vault files, and refuse to overwrite
+            # a different existing file at the target path. Checked before the
+            # pre-import backup or any replacement writes anything.
+            vault_targets: dict[str, Path] = {}
+            for member in members:
+                name = member.name
+                if name == "manifest.json" or name in ("memory.db", "index.db"):
+                    continue
+                if not name.startswith("vault/"):
+                    raise ValueError(f"unexpected member in capsule: {name!r}")
+                rel_text = name[len("vault/"):]
+                if not rel_text:
+                    raise ValueError(f"invalid vault member in capsule: {name!r}")
+                rel = PurePosixPath(rel_text)
+                staged_member = staging / name
+                if not staged_member.is_file():
+                    raise ValueError(f"invalid vault member in capsule: {name!r}")
+                data = staged_member.read_bytes()
+                if not vault_owned_content(Path(*rel.parts), data):
+                    raise ValueError(
+                        f"capsule member {name!r} is not an EntropicMem-owned vault file"
+                    )
+                target = vault_path.joinpath(*rel.parts)
+                try:
+                    target.resolve().relative_to(vault_path.resolve())
+                except ValueError:
+                    raise ValueError(f"vault member escapes the vault: {name!r}")
+                if target.exists() or target.is_symlink():
+                    if target.is_symlink() or not target.is_file():
+                        raise ValueError(
+                            f"import refused: vault path already exists: {rel_text}"
+                        )
+                    if target.read_bytes() != data:
+                        raise ValueError(
+                            "import refused: vault file already exists with different "
+                            f"content: {rel_text}"
+                        )
+                vault_targets[name] = target
+
             if db_path.is_file():
                 from em.store.backup import BackupManager
 
@@ -372,7 +410,7 @@ def import_capsule(capsule_path: Path, *, trust_unverified: bool = False) -> dic
                 elif name == "index.db":
                     target = index_db
                 elif name.startswith("vault/"):
-                    target = vault_path / name[len("vault/"):]
+                    target = vault_targets[name]
                 else:
                     raise ValueError(f"unexpected member in capsule: {name!r}")
                 target.parent.mkdir(parents=True, exist_ok=True)

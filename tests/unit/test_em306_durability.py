@@ -271,7 +271,7 @@ def _encryption_store(tmp_path):
     finally:
         index.close()
 
-    backup = store_dir / "backups" / "manual-20260101-000000"
+    backup = store_dir / "backups" / "manual-20260101-000000-000"
     backup.mkdir(parents=True)
     (backup / "manifest.json").write_text(
         json.dumps({"note": "AcmeKnownBackupPhrase"}), encoding="utf-8"
@@ -293,7 +293,7 @@ def test_encrypt_covers_db_vault_backups_and_deletes_index(tmp_path):
     assert result["index_removed"] is True
     assert (vault / "Knowledge" / "Known note.md.enc").exists()
     assert not (vault / "Knowledge" / "Known note.md").exists()
-    assert (store_dir / "backups" / "manual-20260101-000000" / "manifest.json.enc").exists()
+    assert (store_dir / "backups" / "manual-20260101-000000-000" / "manifest.json.enc").exists()
 
     markers = (
         b"AcmeKnownFactAlpha",
@@ -324,7 +324,7 @@ def test_roundtrip_preserves_facts_and_index_refresh_rebuilds_search(tmp_path, m
     finally:
         engine.close()
     assert (vault / "Knowledge" / "Known note.md").exists()
-    backup = store_dir / "backups" / "manual-20260101-000000"
+    backup = store_dir / "backups" / "manual-20260101-000000-000"
     assert "AcmeKnownBackupPhrase" in (backup / "manifest.json").read_text(encoding="utf-8")
 
     monkeypatch.setenv("ENTROPICMEM_VAULT_PATH", str(vault))

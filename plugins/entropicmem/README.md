@@ -41,6 +41,17 @@ Optional extras — the base install is stdlib-only, and every extra is opt-in:
 | `pip install "entropicmem[serve]"` | `fastapi` + `uvicorn`, for `graph serve` |
 | `pip install "entropicmem[dev]"` | `pytest` + `ruff`, for working on this repo |
 
+## Network and data scope
+
+The provider makes no network call by default. Optional Sentry error reporting
+belongs to the standalone MCP server and stays off unless both `SENTRY_DSN` and
+the explicit plugin reporting consent `ENTROPICMEM_ERROR_REPORTING=1` are set;
+it sends only exception type/message/stack and the MCP method, never tool
+arguments or results. `security enable` encrypts only EntropicMem-owned files
+(the store, owned vault notes/seeds/projected pages, and owned backups), leaves
+unrelated vault notes and foreign `*.enc` files alone, and collision-checks
+every target before changing anything.
+
 ## Activate
 
 ```yaml

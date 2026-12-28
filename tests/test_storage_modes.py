@@ -51,14 +51,18 @@ def _tree(root: Path) -> list[str]:
     return sorted(str(p.relative_to(root)) for p in root.rglob("*") if p.is_file())
 
 
+def _owned_note(text: str) -> str:
+    return f'---\nentropic_id: "0123456789abcdef"\n---\n\n{text}\n'
+
+
 def _build_tree(root: Path) -> Path:
     db = root / "memory.db"
     db.write_text("db content", encoding="utf-8")
     (root / "memory.db-wal").write_text("wal content", encoding="utf-8")
     vault = root / "vault"
     vault.mkdir()
-    (vault / "a.md").write_text("note a", encoding="utf-8")
-    (vault / "b.md").write_text("note b", encoding="utf-8")
+    (vault / "a.md").write_text(_owned_note("note a"), encoding="utf-8")
+    (vault / "b.md").write_text(_owned_note("note b"), encoding="utf-8")
     return db
 
 
@@ -68,7 +72,7 @@ def test_fix_permissions_migrates_an_existing_tree(tmp_path, umask_022):
     vault = tmp_path / "vault"
     (vault / "Knowledge").mkdir(parents=True)
     note = vault / "Knowledge" / "Old.md"
-    note.write_text("old note", encoding="utf-8")
+    note.write_text(_owned_note("old note"), encoding="utf-8")
     index_db = tmp_path / "index.db"
     index_db.write_text("index", encoding="utf-8")
     db = tmp_path / "memory.db"

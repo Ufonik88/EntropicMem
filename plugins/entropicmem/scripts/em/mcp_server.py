@@ -25,8 +25,9 @@ Defaults: home ``~/.entropicmem`` (``ENTROPICMEM_HOME``), with ``vault/``,
 the engine already honors still win, and ``--memory-db`` / ``--vault`` /
 ``--index-db`` override everything.
 
-Error reporting is optional and off by default: set ``SENTRY_DSN`` (plus
-``SENTRY_ENVIRONMENT`` / ``SENTRY_RELEASE`` when needed) to send unhandled
+Error reporting is optional and off by default: it needs both a ``SENTRY_DSN``
+and the explicit plugin reporting consent ``ENTROPICMEM_ERROR_REPORTING=1``
+(plus ``SENTRY_ENVIRONMENT`` / ``SENTRY_RELEASE`` when needed) to send unhandled
 request and startup errors to Sentry through the stdlib reporter in
 :mod:`em.observability`. Tool arguments and results are never sent.
 """

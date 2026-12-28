@@ -88,6 +88,7 @@ def test_parse_dsn_rejects_bad_values(dsn: str) -> None:
 
 def test_dsn_absent_keeps_reporting_off(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("SENTRY_DSN", raising=False)
+    monkeypatch.delenv(observability.CONSENT_ENV, raising=False)
     posted: List[Tuple[str, bytes]] = []
     monkeypatch.setattr(observability, "_post", lambda url, body: posted.append((url, body)))
 
@@ -97,11 +98,43 @@ def test_dsn_absent_keeps_reporting_off(monkeypatch: pytest.MonkeyPatch) -> None
     assert posted == []
 
 
+def test_dsn_alone_is_not_plugin_reporting_consent(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A DSN inherited from another tool must not turn reporting on."""
+    monkeypatch.setenv("SENTRY_DSN", "http://public@127.0.0.1:9/42")
+    monkeypatch.delenv(observability.CONSENT_ENV, raising=False)
+    posted: List[Tuple[str, bytes]] = []
+    monkeypatch.setattr(observability, "_post", lambda url, body: posted.append((url, body)))
+
+    observability.capture_exception(RuntimeError("no consent"))
+
+    assert observability.reporting_consent() is False
+    assert observability._config() is None
+    assert posted == []
+
+
+@pytest.mark.parametrize("value", ["1", "true", "YES", "On"])
+def test_explicit_reporting_consent_values_enable(
+    value: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv("SENTRY_DSN", raising=False)
+    monkeypatch.setenv(observability.CONSENT_ENV, value)
+    assert observability.reporting_consent() is True
+
+
+@pytest.mark.parametrize("value", ["", "0", "false", "maybe", "off"])
+def test_non_truthy_reporting_consent_stays_off(
+    value: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv(observability.CONSENT_ENV, value)
+    assert observability.reporting_consent() is False
+
+
 def test_capture_posts_envelope(
     sentry_server: int, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     port = sentry_server
     monkeypatch.setenv("SENTRY_DSN", "http://public@127.0.0.1:%d/42" % port)
+    monkeypatch.setenv(observability.CONSENT_ENV, "1")
     monkeypatch.delenv("SENTRY_ENVIRONMENT", raising=False)
     monkeypatch.delenv("SENTRY_RELEASE", raising=False)
 
@@ -126,6 +159,7 @@ def test_capture_posts_envelope(
 
 def test_bad_dsn_does_not_raise_or_post(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("SENTRY_DSN", "https://example.test/no-project")
+    monkeypatch.setenv(observability.CONSENT_ENV, "1")
     posted: List[Tuple[str, bytes]] = []
     monkeypatch.setattr(observability, "_post", lambda url, body: posted.append((url, body)))
 
@@ -137,6 +171,7 @@ def test_bad_dsn_does_not_raise_or_post(monkeypatch: pytest.MonkeyPatch) -> None
 def test_unreachable_sentry_does_not_raise(monkeypatch: pytest.MonkeyPatch) -> None:
     # Port 9 (discard) is refused on this host; the reporter must swallow it.
     monkeypatch.setenv("SENTRY_DSN", "http://public@127.0.0.1:9/42")
+    monkeypatch.setenv(observability.CONSENT_ENV, "1")
 
     observability.capture_exception(RuntimeError("destination is down"))
     time.sleep(0.2)
@@ -147,6 +182,7 @@ def test_mcp_dispatch_reports_without_leaking_arguments(
 ) -> None:
     port = sentry_server
     monkeypatch.setenv("SENTRY_DSN", "http://public@127.0.0.1:%d/42" % port)
+    monkeypatch.setenv(observability.CONSENT_ENV, "1")
 
     def explode(self: Any, params: Any) -> Any:
         raise RuntimeError("dispatch failed")
@@ -178,6 +214,7 @@ def test_startup_failure_delivers_before_exit(
 ) -> None:
     port = sentry_server
     monkeypatch.setenv("SENTRY_DSN", "http://public@127.0.0.1:%d/42" % port)
+    monkeypatch.setenv(observability.CONSENT_ENV, "1")
 
     def broken_build(*args: Any, **kwargs: Any) -> Any:
         raise RuntimeError("store unreadable")

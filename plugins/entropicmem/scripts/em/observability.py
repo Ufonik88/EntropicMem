@@ -4,15 +4,21 @@ Stdlib only, like the server itself: events go to Sentry's Envelope endpoint
 with ``urllib`` instead of ``sentry-sdk``, so turning reporting on never adds
 an install step or a runtime dependency to a user's machine.
 
-Reporting is off unless ``SENTRY_DSN`` is set. A captured error is posted from
-a daemon thread with a short timeout, so an unreachable Sentry can never delay
-or fail an MCP response; every failure inside the reporter is swallowed.
+Reporting requires two separate opt-ins: ``SENTRY_DSN`` and an explicit plugin
+reporting consent in ``ENTROPICMEM_ERROR_REPORTING`` (``1``, ``true``, ``yes``
+or ``on``). A DSN inherited from another tool is not consent for this plugin to
+report anything. A captured error is posted from a daemon thread with a short
+timeout, so an unreachable Sentry can never delay or fail an MCP response; every
+failure inside the reporter is swallowed.
 
 Environment:
 
 ``SENTRY_DSN``
     Project DSN. Unset or empty keeps reporting off; an invalid value logs one
     warning and also stays off.
+``ENTROPICMEM_ERROR_REPORTING``
+    Explicit plugin reporting consent. Reporting stays off unless this is
+    truthy, even when ``SENTRY_DSN`` is set.
 ``SENTRY_ENVIRONMENT``
     Event environment tag, default ``production``.
 ``SENTRY_RELEASE``
@@ -57,6 +63,15 @@ _STARTUP_TIMEOUT_SECONDS = 3.0
 _MAX_EXCEPTION_CHARS = 500
 
 _HTTP_SCHEMES = frozenset({"http", "https"})
+
+#: Explicit, separate opt-in for this plugin's error reporting.
+CONSENT_ENV = "ENTROPICMEM_ERROR_REPORTING"
+_CONSENT_TRUE = frozenset({"1", "true", "yes", "on"})
+
+
+def reporting_consent() -> bool:
+    """True only with the plugin's own explicit reporting consent."""
+    return os.environ.get(CONSENT_ENV, "").strip().lower() in _CONSENT_TRUE
 
 
 @dataclass(frozen=True)
@@ -103,6 +118,8 @@ def _parse_dsn(dsn: str) -> Optional[Dict[str, str]]:
 
 def _config() -> Optional[SentryConfig]:
     """Read reporting settings from the environment, or ``None`` when off."""
+    if not reporting_consent():
+        return None
     dsn = os.environ.get("SENTRY_DSN", "").strip()
     if not dsn:
         return None

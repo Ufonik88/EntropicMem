@@ -4,6 +4,20 @@ All notable changes to EntropicMem are documented here. The format follows Keep 
 
 ## [Unreleased]
 
+## [3.1.1] - 2026-12-28
+
+**Verification:** pending full-suite measurement and the CI read for the 3.1.1 tree.
+
+### Fixed
+
+- **Encryption, cleanup and decryption touch only EntropicMem-owned files.** `security enable` now selects the memory DB and its WAL/SHM companions, EntropicMem-owned vault files (seeded root/template/Core files, generated domain `Index.md` maps, `Core/.history` snapshots, and Markdown notes carrying an `entropic_*` frontmatter key or an auto-section marker), and owned backups (BackupManager snapshots, legacy flat snapshot pairs, v2 `memory_<stamp>.db` backups and pre-migrate/pre-restore copies). Unrelated vault notes, foreign `*.enc` files and hand-made files in `backups/` are left untouched. The `.encrypted` marker is now format 2 and lists every encrypted file; decryption and remnant cleanup follow that list (legacy markers fall back to the ownership rules, decrypting candidate vault ciphertexts in memory to distinguish owned notes from unrelated encrypted data). `security fix-permissions` tightens only owned vault files and their parent directories.
+- **Collision checks run before any file changes.** `security enable` refuses existing `.enc` destinations (or an existing `.salt`/`.encrypted` artefact) before checkpointing the WAL or staging anything; `security disable` refuses if any plaintext restore target already exists and names the collisions; `encrypt_file`/`decrypt_file` refuse existing destinations too. Capsule `import` refuses to replace an existing vault file with different content before the pre-import backup or any replacement. `init` keeps an existing template unless `--force` is given (and never overwrites an earlier `.bak`). Capsule `export`/`import` now include and accept only EntropicMem-owned vault files, so a mixed vault's unrelated plaintext or encrypted files are neither exported nor restored.
+- **The standalone MCP Sentry reporter requires separate plugin reporting consent.** Reporting now needs both `SENTRY_DSN` and an explicit `ENTROPICMEM_ERROR_REPORTING` opt-in (`1`/`true`/`yes`/`on`); a DSN inherited from another tool no longer enables reporting. Docs in README, SETUP, OPENBOT and BACKUP_RESTORE state the consent and ownership rules. The published `v3.0.4` tag and release remain available; no published branch, tag or release is removed.
+
+### Added
+
+- **Mixed-vault and collision regression guards** in `tests/unit/test_em311_catalog_review.py` (unrelated plaintext and foreign encrypted data across vault and backups, legal-collision refusal, capsule ownership and collisions, init template collisions, backup restore leaving a mixed vault untouched) plus the separate-consent guards in `tests/test_em_observability.py`.
+
 ## [3.1.0] - 2026-12-23
 
 **Verification:** full suite green on Python 3.12 and Python 3.10 at 3634 / 2 / 2; bare 3532 / 25 / 2 and digest 3533 / 24 / 2; CI **3632 / 4 / 2**, read from the `test (3.12)` job log of run `51262369426` on `2e07b5c` (all 13 jobs green); `ruff check .` clean; figures recorded in [docs/plan/BASELINE.md](docs/plan/BASELINE.md) and `docs/plan/suite_figures.json` at commit `3bf34f6` on `feat/3.1.0-candidates`, merged to `main` at `91a2ced` via PR #43 (all 13 checks green). Release preflight on the release code (docs-only tip `cd66adf`): the 3.1.0 wheel and sdist build, the wheel carries both console scripts and the Hermes provider entry point, and a clean-venv MCP handshake lists the nine tools.

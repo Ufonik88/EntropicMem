@@ -2,19 +2,30 @@
 
 ## Encryption at rest (`entropicmem security enable`)
 
-`security enable` encrypts the whole store directory, not only `memory.db`:
+`security enable` encrypts only files EntropicMem explicitly owns:
 
 1. It checkpoints `memory.db`'s WAL (so committed WAL pages travel inside the
    ciphertext) and stages ciphertexts for `memory.db` (+ `-wal`/`-shm` when
-   present), every regular file under the configured vault path (not only the
-   default `<db dir>/vault`), and every file under `backups/`.
-2. Only after the ciphertexts, `.salt` and `.encrypted` marker are durable does
-   it remove the plaintext originals and delete the derived `index.db` (with
-   its `-wal`/`-shm`). The index is rebuilt with `entropicmem index refresh`
-   after decryption.
-3. It prints what was covered: database, vault path/file count, backup
+   present), EntropicMem-owned vault files (the seeded root/template/Core files,
+   generated domain `Index.md` maps, `Core/.history` snapshots, and Markdown
+   notes carrying an `entropic_*` frontmatter key or an EntropicMem auto-section
+   marker), and owned backups under `backups/` (BackupManager snapshots, legacy
+   flat snapshot pairs, v2 `memory_<stamp>.db` copies and pre-migrate/pre-restore
+   safety copies). Unrelated Markdown notes, foreign `*.enc` files and hand-made
+   files in `backups/` are left untouched.
+2. Every destination `.enc` path (and `.salt`/`.encrypted`) is collision-checked
+   before the WAL is checkpointed or any file changes; an existing target refuses
+   the whole run with nothing modified.
+3. Only after the ciphertexts, `.salt` and a version-2 `.encrypted` marker that
+   lists every encrypted file are durable does it remove the plaintext originals
+   and delete the derived `index.db` (with its `-wal`/`-shm`). The index is
+   rebuilt with `entropicmem index refresh` after decryption.
+4. It prints what was covered: database, vault path/file count, backup
    file count, and whether `index.db` was removed.
-4. A failure before the marker is committed leaves the originals untouched.
+5. A failure before the marker is committed leaves the originals untouched.
+   Re-running enable on an already-encrypted store only removes plaintext
+   remnants listed by the marker; unrelated plaintext/ciphertext pairs are never
+   touched.
 
 While the `.encrypted` marker exists, `store_kind`, `MemoryEngine`/`open_db`
 and the MCP `build_provider` refuse to open or create the store with one clear
@@ -23,10 +34,18 @@ memory, no new plaintext database. **Note:** this means an encrypted store
 must be decrypted (`security disable`) before any provider or CLI command can
 use it.
 
-`security disable` validates the passphrase before touching anything. If a
-plaintext `memory.db` already exists beside the ciphertext, it stops and tells
-you rather than overwriting it — move that file aside and retry. A successful
-disable restores the database, vault and backup files and removes the marker.
+`security disable` validates the passphrase before touching anything, then
+refuses if any plaintext restore target already exists (database, owned vault
+file or owned backup file), naming the collisions and changing nothing — move
+those files aside and retry. Decryption only processes the files listed in the
+marker (or, for legacy markers, explicitly owned files), ignores foreign
+`*.enc` files, and restores the database, owned vault files and owned backups
+before removing the marker.
+
+Capsule `export` includes only EntropicMem-owned vault files. Capsule `import`
+accepts only owned vault members, refuses a vault member that is not
+EntropicMem-owned, and refuses to overwrite an existing vault file with
+different content before the pre-import backup or any replacement writes.
 
 ## Backup (encrypted)
 
@@ -107,8 +126,9 @@ replay old data over the imported store. Restore stages every file first and
 swaps only when all of them verify, and it never touches an index database the
 snapshot does not contain.
 
-`security enable` encrypts the files under `backups/` along with the live
-store; `security disable` restores them. A snapshot taken before encryption or
+`security enable` encrypts owned backup files under `backups/` along with the
+live store; `security disable` restores them. Unrelated files in `backups/` are
+never encrypted, decrypted or cleaned up. A snapshot taken before encryption or
 after decryption is plaintext and is protected only by directory permissions
 (mode 0700/0600).
 

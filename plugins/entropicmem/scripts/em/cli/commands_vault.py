@@ -73,14 +73,23 @@ def cmd_init(args) -> int:
     created = []
     skipped = []
 
+    def backup_existing(dest: Path) -> Path:
+        """Keep the current file without overwriting an earlier .bak."""
+        backup = dest.with_suffix(dest.suffix + ".bak")
+        n = 2
+        while backup.exists():
+            backup = dest.with_suffix(dest.suffix + f".bak-{n}")
+            n += 1
+        shutil.copy2(dest, backup)
+        return backup
+
     for filename, content in _SEED_FILES.items():
         dest = vault_path / filename
         if dest.exists() and not args.force:
             skipped.append(filename)
             continue
         if dest.exists():
-            backup = dest.with_suffix(dest.suffix + ".bak")
-            shutil.copy2(dest, backup)
+            backup = backup_existing(dest)
             print(f"  Backed up: {filename} -> {backup.name}")
         dest.write_text(content, encoding="utf-8")
         created.append(filename)
@@ -94,12 +103,25 @@ def cmd_init(args) -> int:
         (vault_path / domain).mkdir(exist_ok=True)
         (vault_path / domain / ".gitkeep").touch(exist_ok=True)
 
-    # Template files
+    # Template files: like the seed files, an existing template is kept unless
+    # --force is given (and then the old one is backed up first).
     tmpl_dir = vault_path / "templates"
-    _write_template(tmpl_dir / "permanent.md", "permanent")
-    _write_template(tmpl_dir / "literature.md", "literature")
-    _write_template(tmpl_dir / "moc.md", "moc")
-    _write_template(tmpl_dir / "index.md", "index")
+    for name, kind in (
+        ("permanent.md", "permanent"),
+        ("literature.md", "literature"),
+        ("moc.md", "moc"),
+        ("index.md", "index"),
+    ):
+        dest = tmpl_dir / name
+        label = f"templates/{name}"
+        if dest.exists() and not args.force:
+            skipped.append(label)
+            continue
+        if dest.exists():
+            backup = backup_existing(dest)
+            print(f"  Backed up: {label} -> {backup.name}")
+        _write_template(dest, kind)
+        created.append(label)
 
     # Initialize index
     vault = Vault(vault_path)
