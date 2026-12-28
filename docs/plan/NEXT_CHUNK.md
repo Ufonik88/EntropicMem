@@ -2,73 +2,66 @@
 
 **Baseline:** the expected test counts live in [docs/plan/BASELINE.md](BASELINE.md) — the single source; no figure is restated here.
 
-**Status 2026-12-23:** 3.0.6 is released (`v3.0.6` at `602e4aa`); the live store on
-this box is migrated to v3; the two 3.0.6 catalog PRs are open upstream; the docs
-archive is in `docs/plan/archive/`; the four 3.1.0 candidates are merged to
-`main` at `91a2ced` via PR #43 (code/test through `3bf34f6`, CI green on
-`91a2ced` 13/13 jobs); the 3.1.0 release is in progress from the docs tip
-(owner-approved 2026-12-23).
-The full old Part A/Part B record is preserved in
-[NEXT_CHUNK_HISTORY.md](archive/NEXT_CHUNK_HISTORY.md).
+**Status 2026-12-28:** 3.1.1 fixes the Hermes catalog review on branch
+`fix/catalog-review-3.1.1` (code/test `c44fd15`, then figures allowlist and
+docs/record stamp); the release is cut from the verified tip with the
+workflow-built wheel/sdist and `release/3.1.x` at the same commit. `v3.1.0`
+(`98ed0b1`), `v3.0.6` (`602e4aa`) and the live Hermes catalog pin `v3.0.4`
+(`f406ef4`, stays listed) remain published. The full old Part A/Part B record
+is preserved in [NEXT_CHUNK_HISTORY.md](archive/NEXT_CHUNK_HISTORY.md).
 
 ## Part A: what just landed
 
-- **3.1.0 candidates, PR #43**, merged fast-forward at `91a2ced` (code/test through `3bf34f6`, CI green on `2e07b5c`/`91a2ced`):
-  1. **Legacy tool aliases removed** — `entropicmem_recall`, `_get`, `_query`,
-     `_patch_core` and `_consolidate` answer `Unknown tool`; the nine-tool
-     surface and `provides_tools`/`provides_hooks` are unchanged.
-  2. **v3 retrieval on by default** — `v3_retrieval_enabled()` defaults true;
-     explicit false values (`0`, `false`, `off`, `no`, empty string) keep the
-     golden legacy scoring path for comparisons and tests.
-  3. **Fresh Hermes installs create v3 stores** — the provider calls
-     `open_engine(..., create_v3=True)`; existing v2 stores stay v2 and are
-     never migrated on open. `V3Engine.profile_id()` gives the facade the same
-     profile contract (`default` when omitted).
-  4. **Provider/CLI split by responsibility** — `em/provider/provider.py` keeps
-     `EntropicMemProvider`, `_spawn`, `_open_engine`, re-exports and the hook
-     surface; implementation lives in `base.py`, `config_mixin.py`,
-     `prefetch_mixin.py`, `lifecycle_mixin.py` beside `tools.py`.
-     `scripts/entropicmem.py` keeps the entrypoint/dispatch/re-exports; commands
-     live in `em/cli/{common,commands_vault,commands_memory,commands_ops}.py`.
-  It also fixes the default-on prefetch worker shutdown race (joinable spawn
-  thread + service-owned connections; a CPython 3.10 segfault found during the
-  chunk), updates tests/docs and prepares version 3.1.0 in source/manifests.
-  Figures and verification live in [BASELINE.md](BASELINE.md). **No 3.1.0 tag,
-  GitHub Release or catalog re-pin has been made.**
-- **Docs archive PR #42**, merged at `376df7d`: finished planning records moved
-  to `docs/plan/archive/`; live pages kept short; docs/figures/cited-SHA guards
-  green.
-- **3.0.6 (cards 1.1–9.1), PR #39**, merged at `55496df` then docs/figures and
-  release bookkeeping at `602e4aa`: security/write-safety/config/jobs/retrieval/
-  durability fixes, packaging metadata safe for the 2027-02-18 setuptools deadline,
-  wheel CLI/assets, docs truth, seam suite and CI checks, version 3.0.6.
-- **Release:** annotated tag `v3.0.6` and GitHub Release; release workflow built and
-  attached the wheel and sdist; `release/3.0.x` fast-forwarded to `602e4aa`.
-- **Catalog PRs:** `NousResearch/hermes-agent#175010` (3.0.6) and
-  `openbot-hub/openbot#37552` (3.0.6; replaces closed #35301) are open for upstream
-  review.
-- **Host cleanup:** live store migrated v2 → v3 with backup/parity checks; embeddings
-  prune job run on a copy and live (safe no-op, zero rows); zero blank-profile rows;
-  docs-size archive created under `docs/plan/archive/`.
+- **3.1.1 catalog-review fixes**, branch `fix/catalog-review-3.1.1`
+  (code/tests `c44fd15`):
+  1. **Owned-file encryption/cleanup/restore** — `em_internal/ownership.py`
+     defines explicitly owned vault/store/backup files; `security enable`,
+     `_remove_plaintext_remnants`, `security disable` and
+     `fix-permissions` only touch those, leave unrelated vault notes, foreign
+     `*.enc` files and hand-made backup files alone, and record the encrypted
+     set in a version-2 `.encrypted` marker (legacy fallback decrypts
+     candidates in memory to distinguish owned notes from foreign encrypted
+     data).
+  2. **Collision checks before changes** — encryption/decryption refuse
+     existing targets; capsule import refuses non-owned vault members and
+     existing vault files with different content before backup/replacement;
+     `init` keeps existing templates unless `--force` and never overwrites an
+     earlier `.bak`.
+  3. **Capsule export/import owned-vault-only** — a mixed vault's unrelated
+     files are neither exported nor restored.
+  4. **Separate reporter consent** — the standalone MCP Sentry reporter needs
+     both `SENTRY_DSN` and explicit `ENTROPICMEM_ERROR_REPORTING` opt-in, and
+     docs disclose it; version and install/listing docs move to 3.1.1,
+     `v3.0.4` stays listed.
+  Figures and verification live in [BASELINE.md](BASELINE.md) and
+  `CHANGELOG.md`.
+- **Release 3.1.1** — annotated tag `v3.1.1`, GitHub Release with workflow
+  wheel/sdist, `release/3.1.x` fast-forwarded and protected; no published
+  branch/tag/release removed.
+- **Release 3.1.0** — tagged at `98ed0b1` on 2026-12-23; 3.1.0 candidates
+  merged via PR #43 at `91a2ced` (legacy aliases removed, v3 retrieval on by
+  default, fresh Hermes installs as v3, provider/CLI split); release workflow
+  green, wheel/sdist attached.
+- **Release 3.0.6** — tagged at `602e4aa`; PR #39 merged at `55496df`; docs
+  archive PR #42 at `376df7d`.
+- **Catalog PRs** — Hermes `#175149` is the single re-pin to update to 3.1.1
+  (supersedes the 3.0.6-only `#175010`); OpenBot `#37552` was opened at 3.1.0
+  and the bundle here now names 3.1.1.
 
-## Part B: next chunk — 3.1.0 released 2026-12-23
+## Part B: next chunk — 3.1.1 released 2026-12-28
 
-No new development chunk is queued. PR #43 is merged to `main` at `91a2ced`
-(13/13 checks green on the exact SHA; the figures record read CI on `2e07b5c`)
-and the release is published:
+No new development chunk is queued. The release followed the procedure in
+[MARKETPLACE.md](../MARKETPLACE.md) §3 and the upstream catalog re-pins are
+now maintainer-review gates:
 
-1. **Released (2026-12-23, owner-approved):** annotated tag `v3.1.0` at
-   `98ed0b1`, GitHub Release with the workflow-built wheel/sdist,
-   `release/3.1.x` protected, and the Hermes/OpenBot catalog re-pin PRs
-   (Hermes #175149, OpenBot #37552 at 3.1.0; the 3.0.6 PR #175010 stays open).
-2. Watch the upstream maintainer gates — Hermes #175010/#175149 and OpenBot
-   #37552. None is local work.
+1. **Released:** annotated tag `v3.1.1`, GitHub Release with the workflow-built
+   wheel/sdist, `release/3.1.x` protected; `v3.0.4` and `v3.1.0` stay
+   published.
+2. Watch the upstream maintainer gates — Hermes #175149 (3.1.1) and OpenBot
+   #37552 (3.1.0 listing, needs the 3.1.1 bundle re-pin). None is local work.
 3. Known gaps from 3.0.6 remain recorded in MASTER_TODO (recurring-job seam
    coverage runs four of twelve job types; no real embedding backend on this
    box).
-
-The release followed the procedure in [MARKETPLACE.md](../MARKETPLACE.md) §3;
-the catalog re-pins await upstream review.
 
 ## Older plans and records
 

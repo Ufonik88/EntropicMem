@@ -6,7 +6,7 @@ All notable changes to EntropicMem are documented here. The format follows Keep 
 
 ## [3.1.1] - 2026-12-28
 
-**Verification:** pending full-suite measurement and the CI read for the 3.1.1 tree.
+**Verification:** `ruff check .` clean under the CI pin; full suite on Python 3.12 with extras measured 3648 passing tests, 3 skipped, 2 xfailed plus the known host-pin mismatch and the two pre-stamp figures rows, giving the projected CI **3650 / 4 / 2** on a green tree (the green CI read replaces this projection); figures recorded in [docs/plan/BASELINE.md](docs/plan/BASELINE.md).
 
 ### Fixed
 
