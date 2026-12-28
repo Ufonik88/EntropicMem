@@ -70,7 +70,7 @@ All commands: `python3 ~/.hermes/plugins/entropicmem/scripts/entropicmem.py <cmd
 |---------|-------------|
 | `embed [--rebuild]` | Manage vector embeddings (run under the embedder venv) |
 | `timeline [--from YYYY-MM-DD] [--to YYYY-MM-DD] [--domain D] [--limit N]` | Facts chronologically |
-| `security enable\|disable\|status\|fix-permissions` | Offline encryption at rest of EntropicMem-owned files only (whole-file Fernet; not for the live Hermes path); collision-checked, leaves unrelated vault/backup/encrypted files alone; `fix-permissions` restricts owned vault files/index to private file modes |
+| `security enable\|disable\|status\|fix-permissions` | Offline encryption at rest of EntropicMem-owned files only (whole-file Fernet; not for the live Hermes path); collision-checked, leaves unrelated vault/backup/encrypted files alone; legacy version-1 markers restore every old-key vault/backup ciphertext regardless of author and preserve `.salt`/`.encrypted` until the marker's file count is accounted for; `fix-permissions` restricts owned vault files/index to private file modes |
 | `patch-core <persona\|user_profile> --patch "<find>" [--replacement "<text>"]` | Surgically update Core Memory (Persona / User Profile; opt-in via `core_memory_writable`) |
 | `export [output]` | Memory capsule (tar.gz: memory.db + optional EntropicMem-owned vault files + manifest; default `capsule.tar.gz`) |
 | `import <input> [--trust-unverified]` | Import memory capsule (owned vault members only; refuses existing-vault collisions; capsules prove integrity, not origin — an unverified import needs the explicit `--trust-unverified`) |

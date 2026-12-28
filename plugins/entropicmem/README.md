@@ -50,7 +50,11 @@ it sends only exception type/message/stack and the MCP method, never tool
 arguments or results. `security enable` encrypts only EntropicMem-owned files
 (the store, owned vault notes/seeds/projected pages, and owned backups), leaves
 unrelated vault notes and foreign `*.enc` files alone, and collision-checks
-every target before changing anything.
+every target before changing anything. `security disable` upgrades legacy
+version-1 markers (3.0.4–3.1.0) by restoring every old-key vault/backup
+ciphertext regardless of author, leaving foreign encrypted files untouched,
+and preserving `.salt`/`.encrypted` until the legacy marker's file count is
+fully accounted for.
 
 ## Activate
 

@@ -96,7 +96,7 @@ The agent fetches the repo, installs the skill and plugin, bootstraps the vault,
 ### Option C: `pip install` from the release wheel (engine + provider in one distribution)
 
 ```bash
-pip install https://github.com/Ufonik88/EntropicMem/releases/download/v3.1.1/entropicmem-3.1.1-py3-none-any.whl
+pip install https://github.com/Ufonik88/EntropicMem/releases/download/v3.1.2/entropicmem-3.1.2-py3-none-any.whl
 ```
 
 The wheel and the sdist are attached to every release by
@@ -144,7 +144,7 @@ brew install uv        # macOS; see uv's install page for Linux and Windows
 `https://github.com/Ufonik88/EntropicMem` → install and enable, then turn the
 server on under **Settings → MCP servers → From plugins**. The first launch
 builds the package once;
-`uvx --from "git+https://github.com/Ufonik88/EntropicMem@v3.1.1" entropicmem-mcp --version`
+`uvx --from "git+https://github.com/Ufonik88/EntropicMem@v3.1.2" entropicmem-mcp --version`
 pre-warms it. Full notes, the store location and the manual fallback:
 [docs/ORCA.md](docs/ORCA.md).
 
@@ -313,9 +313,9 @@ OpenBot connects over a local MCP stdio server that exposes the same nine
 `entropicmem_*` tools. Nothing leaves the computer, and no key is needed:
 
 ```bash
-pipx install https://github.com/Ufonik88/EntropicMem/releases/download/v3.1.1/entropicmem-3.1.1-py3-none-any.whl
+pipx install https://github.com/Ufonik88/EntropicMem/releases/download/v3.1.2/entropicmem-3.1.2-py3-none-any.whl
 # or, with git on the machine:
-pipx install "git+https://github.com/Ufonik88/EntropicMem@v3.1.1"
+pipx install "git+https://github.com/Ufonik88/EntropicMem@v3.1.2"
 ```
 
 Then, in OpenBot: **Settings → MCP servers → Connect to a custom MCP**. Name it
@@ -329,7 +329,7 @@ The server also runs from a checkout with
 Full guide: [docs/OPENBOT.md](docs/OPENBOT.md). Marketplace bundle:
 [`integrations/openbot/plugin.json`](integrations/openbot/plugin.json)
 (listing PR: [openbot-hub/openbot#37552](https://github.com/openbot-hub/openbot/pull/37552),
-opened at `v3.1.0`; this repo's bundle now names `v3.1.1`).
+opened at `v3.1.0`; this repo's bundle now names `v3.1.2`).
 
 ## Security
 
@@ -341,7 +341,7 @@ opened at `v3.1.0`; this repo's bundle now names `v3.1.1`).
 - **Destructive gates:** `forget` and `consolidate` require `--confirm`; both auto-backup before running.
 - **Forget removes the vault copy too:** `entropicmem_forget` / `entropicmem forget --confirm` removes the generated Markdown note (only when it is still agent-written and unchanged) and its index rows, and returns `vault_note_kept` or a warning if a human-edited note was left in place. The v3 store row moves to the terminal `deleted` state and stops being recalled; backups and version/audit history keep their copies.
 - **Transcript storage and retention (v3):** when `formation.mode` is not `off`, the provider appends redacted user/assistant text to `transcript_chunks` so the extraction jobs can read sealed windows; with the default `formation.mode: off` nothing is captured. Secrets are removed before storage, and the `maintenance` job deletes chunks older than `privacy.transcript_retention_days` (default 30), keeping chunks for sessions that still have an unsummarised episode.
-- **Encryption at rest (opt-in):** `entropicmem security enable` checkpoints the WAL and encrypts `memory.db`, EntropicMem-owned vault files (seeded files, generated maps/projection pages, and notes carrying an EntropicMem frontmatter key or auto-section marker) and owned backups under `backups/`, then removes the derived `index.db` (rebuild with `entropicmem index refresh` after disabling). Unrelated vault notes, foreign `*.enc` files and hand-made backup files are left alone; every target is collision-checked before anything changes. While the marker exists, the store refuses to open or be created and the provider fails soft with no memory; `security disable` refuses to overwrite an existing plaintext file at any restore target. See [docs/BACKUP_RESTORE.md](docs/BACKUP_RESTORE.md).
+- **Encryption at rest (opt-in):** `entropicmem security enable` checkpoints the WAL and encrypts `memory.db`, EntropicMem-owned vault files (seeded files, generated maps/projection pages, and notes carrying an EntropicMem frontmatter key or auto-section marker) and owned backups under `backups/`, then removes the derived `index.db` (rebuild with `entropicmem index refresh` after disabling). Unrelated vault notes, foreign `*.enc` files and hand-made backup files are left alone; every target is collision-checked before anything changes. While the marker exists, the store refuses to open or be created and the provider fails soft with no memory; `security disable` refuses to overwrite an existing plaintext file at any restore target. For legacy version-1 markers written by 3.0.4–3.1.0, disable restores every vault/backup `*.enc` that decrypts under the old key regardless of note author, leaves foreign encrypted files untouched, and preserves `.salt` and `.encrypted` until the legacy marker's file count is fully accounted for. See [docs/BACKUP_RESTORE.md](docs/BACKUP_RESTORE.md).
 - **Audit log:** every write is append-only audited.
 - **Backups:** AES-256-CBC encrypted before cloud upload. See [docs/BACKUP_RESTORE.md](docs/BACKUP_RESTORE.md).
 

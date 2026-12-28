@@ -95,7 +95,7 @@ cat >> ~/.config/entropicmem/sentry.env <<'ENVENTRY'
 SENTRY_DSN="https://<public-key>@<host>/<project-id>"
 ENTROPICMEM_ERROR_REPORTING="1"   # explicit plugin reporting consent
 SENTRY_ENVIRONMENT="production"
-# SENTRY_RELEASE="entropicmem@3.1.1"   # default: the package version
+# SENTRY_RELEASE="entropicmem@3.1.2"   # default: the package version
 ENVENTRY
 chmod 600 ~/.config/entropicmem/sentry.env
 ```

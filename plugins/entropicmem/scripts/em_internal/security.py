@@ -5,11 +5,15 @@ Uses Fernet symmetric encryption with PBKDF2-derived keys.
 No key material is stored on disk; the passphrase is required
 to encrypt/decrypt. While encrypted, the engine cannot open the DB.
 
-Only files EntropicMem explicitly owns are encrypted, decrypted or cleaned up
-(see :mod:`em_internal.ownership`): the configured store, EntropicMem vault
-files, and BackupManager/pre-migration backups.  Unrelated notes, foreign
-``*.enc`` files and hand-made files in ``backups/`` are left byte-for-byte
-alone.  Every destination is collision-checked before anything is changed.
+Only files EntropicMem explicitly owns are encrypted or cleaned up (see
+:mod:`em_internal.ownership`): the configured store, EntropicMem vault files,
+and BackupManager/pre-migration backups.  Unrelated notes, foreign ``*.enc``
+files and hand-made files in ``backups/`` are left byte-for-byte alone.  Every
+destination is collision-checked before anything is changed.  Legacy
+version-1 markers (written by 3.0.4 through 3.1.0, which encrypted all vault
+files regardless of author) are restored by decrypting every vault/backup
+``*.enc`` under the old key, with the marker, salt and ciphertexts preserved
+until the marker's file count is fully accounted for.
 
 Plaintext-remnant caveat (write-then-unlink): encrypt_file and decrypt_file
 replace files write-then-unlink (the new .enc or plaintext copy is written and
@@ -38,7 +42,6 @@ from em_internal.ownership import (
     owned_backup_files,
     owned_vault_ciphertext_files,
     owned_vault_files,
-    vault_owned_content,
 )
 
 try:
@@ -104,16 +107,64 @@ def _plaintext_path(enc_path: Path) -> Path:
     return enc_path.with_suffix("")
 
 
-def _owned_store_paths(db_path: Path) -> list:
-    out = []
-    for path in (
+def _store_targets(db_path: Path) -> tuple:
+    return (
         db_path,
         db_path.with_name(db_path.name + "-wal"),
         db_path.with_name(db_path.name + "-shm"),
-    ):
+    )
+
+
+def _owned_store_paths(db_path: Path) -> list:
+    out = []
+    for path in _store_targets(db_path):
         if path.is_file() and not path.is_symlink():
             out.append(path)
     return out
+
+
+def _walk_regular_files(root: Path):
+    """Yield regular files under *root*, never following symlinks."""
+    if not root.is_dir():
+        return
+    for dirpath, dirnames, filenames in os.walk(str(root), followlinks=False):
+        base = Path(dirpath)
+        dirnames[:] = sorted(
+            name for name in dirnames if not (base / name).is_symlink()
+        )
+        for name in sorted(filenames):
+            path = base / name
+            if path.is_symlink() or not path.is_file():
+                continue
+            yield path
+
+
+def _legacy_candidate_ciphertexts(db_path: Path, vault_dir: Path) -> list:
+    """Every ``*.enc`` path an older (version-1 marker) release could produce.
+
+    3.0.4 encrypted the store database and every vault ``*.md``; 3.0.6 and
+    3.1.0 encrypted the database plus every regular vault file and every
+    regular file under ``backups/``.  A candidate is only restored when it
+    decrypts with the legacy key, so a foreign ``*.enc`` is left untouched.
+    """
+    files: list = []
+    seen: set = set()
+
+    def add(path: Path) -> None:
+        if not path.is_file() or path.is_symlink():
+            return
+        key = str(path)
+        if key not in seen:
+            seen.add(key)
+            files.append(path)
+
+    for target in _store_targets(db_path):
+        add(_encrypted_path(target))
+    for root in (vault_dir, _backup_dir(db_path)):
+        for path in _walk_regular_files(root):
+            if path.name.endswith(".enc"):
+                add(path)
+    return files
 
 
 def _owned_plaintext_entries(db_path: Path, vault_path: "Path | None" = None) -> list:
@@ -203,13 +254,17 @@ def _declared_entries(db_path: Path, vault_dir: Path, marker: dict) -> "list | N
 def _legacy_ciphertext_pairs(
     db_path: Path, vault_dir: Path, fernet: "Fernet | None" = None
 ) -> list:
-    """Owned ciphertexts for a v1 marker that listed no paths.
+    """Ciphertexts belonging to a v1 marker that listed no paths.
 
-    Store, backup and path-known vault files are selected by the ownership
-    rules.  A vault ``*.enc`` whose path is not a known owned shape is only
-    included when *fernet* decrypts it in memory and the plaintext carries
-    EntropicMem's frontmatter/marker — so an unrelated encrypted file in a
-    mixed vault is left alone instead of aborting the whole decrypt.
+    Old versions (3.0.4 through 3.1.0) encrypted the store database, every
+    regular vault file (3.0.4: every ``*.md``) and, from 3.0.6, every regular
+    file under ``backups/``, regardless of who authored a note.  When *fernet*
+    is supplied, every ``*.enc`` on that old encryption surface that decrypts
+    under the legacy key is part of the old encrypted set and is restored even
+    without EntropicMem ownership frontmatter.  A foreign ``*.enc`` that does
+    not decrypt under this key is left byte-for-byte alone.  With
+    ``fernet=None`` (remnant cleanup without a passphrase), only path-exact
+    store ciphertexts and path-owned vault/backup ciphertexts are returned.
     """
     pairs: list = []
     seen: set = set()
@@ -220,37 +275,26 @@ def _legacy_ciphertext_pairs(
             seen.add(key)
             pairs.append((enc, target))
 
-    for target in (
-        db_path,
-        db_path.with_name(db_path.name + "-wal"),
-        db_path.with_name(db_path.name + "-shm"),
-    ):
+    for target in _store_targets(db_path):
         add(_encrypted_path(target), target)
 
-    backups_dir = _backup_dir(db_path)
-    for enc in owned_backup_ciphertext_files(backups_dir):
-        add(enc, _plaintext_path(enc))
-
-    if vault_dir.is_dir():
-        for enc in owned_vault_ciphertext_files(vault_dir):
+    if fernet is None:
+        backups_dir = _backup_dir(db_path)
+        for enc in owned_backup_ciphertext_files(backups_dir):
             add(enc, _plaintext_path(enc))
-        if fernet is not None:
-            for enc in sorted(vault_dir.rglob("*.enc")):
-                if enc.is_symlink() or not enc.is_file():
-                    continue
-                if str(enc) in seen:
-                    continue
-                try:
-                    rel = enc.relative_to(vault_dir)
-                except ValueError:
-                    continue
-                target = _plaintext_path(enc)
-                try:
-                    plain = fernet.decrypt(enc.read_bytes())
-                except Exception:
-                    continue
-                if vault_owned_content(Path(str(rel)[: -len(".enc")]), plain):
-                    add(enc, target)
+        if vault_dir.is_dir():
+            for enc in owned_vault_ciphertext_files(vault_dir):
+                add(enc, _plaintext_path(enc))
+        return pairs
+
+    for enc in _legacy_candidate_ciphertexts(db_path, vault_dir):
+        if str(enc) in seen:
+            continue
+        try:
+            fernet.decrypt(enc.read_bytes())
+        except Exception:
+            continue
+        add(enc, _plaintext_path(enc))
     return pairs
 
 
@@ -272,13 +316,39 @@ def _probe_ciphertexts(db_path: Path, vault_dir: Path, declared: "list | None") 
             if enc.is_file() and not enc.is_symlink():
                 out.append(enc)
         return out
-    pairs = _legacy_ciphertext_pairs(db_path, vault_dir, fernet=None)
-    out = [enc for enc, _ in pairs]
-    if vault_dir.is_dir():
-        for enc in sorted(vault_dir.rglob("*.enc")):
-            if enc.is_file() and not enc.is_symlink() and str(enc) not in {str(p) for p in out}:
-                out.append(enc)
-    return out
+    return _legacy_candidate_ciphertexts(db_path, vault_dir)
+
+
+def _legacy_file_count(marker: dict) -> "int | None":
+    files = marker.get("files") if isinstance(marker, dict) else None
+    if isinstance(files, int) and not isinstance(files, bool) and files >= 0:
+        return files
+    return None
+
+
+def _assert_legacy_files_accounted(pairs: list, marker: dict) -> None:
+    """Refuse to discard legacy recovery metadata while files are unaccounted.
+
+    A v1 marker has no path list, only the count of files the old encryption
+    run covered.  Every legacy ciphertext that decrypts under the legacy key
+    is in *pairs*; a smaller count means a member is missing, damaged or is an
+    unrelated ``*.enc`` we cannot distinguish.  Leave the marker, salt and all
+    ciphertexts in place so the old encrypted set can still be recovered.
+    """
+    expected = _legacy_file_count(marker)
+    if expected is None:
+        raise RuntimeError(
+            "legacy encryption marker has no encrypted-file count; cannot account for "
+            "the old encrypted set — refusing to discard recovery metadata "
+            f"({ENCRYPTED_MARKER} and {SALT_FILE} were preserved)"
+        )
+    if len(pairs) < expected:
+        raise RuntimeError(
+            f"legacy encryption marker lists {expected} encrypted file(s) but only "
+            f"{len(pairs)} could be accounted for — refusing to discard recovery metadata "
+            f"({ENCRYPTED_MARKER} and {SALT_FILE} were preserved); restore or repair the "
+            "missing ciphertext(s) and retry"
+        )
 
 
 def _validate_passphrase(
@@ -596,6 +666,14 @@ def decrypt_db(
     complete no-op — never a half-decrypted directory with the marker still in
     place.
 
+    Version-1 (legacy) markers list no paths.  Old releases encrypted every
+    vault file (3.0.4: every ``*.md``; 3.0.6/3.1.0: every regular file) and
+    backups, regardless of author, so every ``*.enc`` that decrypts under the
+    legacy key is restored even without EntropicMem ownership frontmatter;
+    unrelated foreign encrypted files are left untouched.  The legacy marker's
+    file count must be accounted for before the marker and salt are removed —
+    if any file is missing or damaged they are preserved for recovery.
+
     If a plaintext file already exists at any restore target (for example
     ``memory.db`` written while locked, or a vault note restored by hand),
     decryption stops rather than overwriting it.
@@ -632,6 +710,7 @@ def decrypt_db(
         pairs = _declared_ciphertext_pairs(db_path, declared)
     else:
         pairs = _legacy_ciphertext_pairs(db_path, vault_dir, fernet)
+        _assert_legacy_files_accounted(pairs, marker)
 
     collisions = [
         target for _enc, target in pairs if target.exists() or target.is_symlink()

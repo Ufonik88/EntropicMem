@@ -37,10 +37,16 @@ use it.
 `security disable` validates the passphrase before touching anything, then
 refuses if any plaintext restore target already exists (database, owned vault
 file or owned backup file), naming the collisions and changing nothing — move
-those files aside and retry. Decryption only processes the files listed in the
-marker (or, for legacy markers, explicitly owned files), ignores foreign
-`*.enc` files, and restores the database, owned vault files and owned backups
-before removing the marker.
+those files aside and retry. Decryption processes the files listed in a
+version-2 marker; for legacy version-1 markers (3.0.4 through 3.1.0), which
+recorded only a file count, it restores every vault/backup `*.enc` that
+decrypts under the legacy key, including user-written notes from the old
+encrypted set regardless of author, and leaves foreign `*.enc` files untouched.
+Before removing the marker and salt it verifies the legacy marker's file count
+is accounted for; if any file is missing, damaged or the marker has no count,
+disable refuses and preserves `.encrypted`, `.salt` and every ciphertext for
+recovery. With all legacy files accounted for it restores the database, vault
+and backup files before removing the marker.
 
 Capsule `export` includes only EntropicMem-owned vault files. Capsule `import`
 accepts only owned vault members, refuses a vault member that is not

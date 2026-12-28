@@ -20,11 +20,11 @@ This page covers three things:
 The MCP entry point is the `entropicmem-mcp` console script:
 
 ```bash
-pipx install https://github.com/Ufonik88/EntropicMem/releases/download/v3.1.1/entropicmem-3.1.1-py3-none-any.whl
+pipx install https://github.com/Ufonik88/EntropicMem/releases/download/v3.1.2/entropicmem-3.1.2-py3-none-any.whl
 # or, with git on the machine:
-pipx install "git+https://github.com/Ufonik88/EntropicMem@v3.1.1"
+pipx install "git+https://github.com/Ufonik88/EntropicMem@v3.1.2"
 # or, in a project venv:
-python3 -m pip install https://github.com/Ufonik88/EntropicMem/releases/download/v3.1.1/entropicmem-3.1.1-py3-none-any.whl
+python3 -m pip install https://github.com/Ufonik88/EntropicMem/releases/download/v3.1.2/entropicmem-3.1.2-py3-none-any.whl
 ```
 
 The wheel is attached to the release by `.github/workflows/release.yml`; the
@@ -166,7 +166,7 @@ It follows the shape OpenBot's catalog expects: one app, a `stdio` server with
 fields because the server reads only local files.
 
 The listing is **submitted**: [openbot-hub/openbot#37552](https://github.com/openbot-hub/openbot/pull/37552),
-opened for the `v3.1.0` release; the bundle in this repo names `v3.1.1` and
+opened for the `v3.1.0` release; the bundle in this repo names `v3.1.2` and
 needs the same re-pin as the Hermes catalog. What the submission consists of:
 
 1. publish a release that includes `em/mcp_server.py` and carries the wheel its
@@ -180,7 +180,7 @@ needs the same re-pin as the Hermes catalog. What the submission consists of:
 5. open the pull request.
 
 The marketplace review checks the listing against the code at the release it
-names, which is why the release comes first: `v3.1.1`, whose workflow also speaks
+names, which is why the release comes first: `v3.1.2`, whose workflow also speaks
 MCP to the built wheel before attaching it. The pull request is awaiting
 upstream review.
 
