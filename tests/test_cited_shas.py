@@ -147,8 +147,11 @@ ALLOWED_NON_RESOLVING: Dict[str, str] = {
     # 3624 / 4 / 2 (BASELINE.md's prior figure).
     "51100672831": "GitHub Actions run id, not a commit: the 2026-12-22 3.0.6 PR #39 run whose 3.12 log read 3624 / 4 / 2",
     # The 3.1.0 candidates PR #43 push run: green on all 13 jobs; the 3.12 job
-    # log read 3632 / 4 / 2 (BASELINE.md's current figure).
+    # log read 3632 / 4 / 2 (BASELINE.md's prior figure).
     "51262369426": "GitHub Actions run id, not a commit: the 2026-12-23 3.1.0 candidates PR #43 run whose 3.12 log read 3632 / 4 / 2",
+    # The 3.1.1 catalog-review branch run: green on all 13 jobs; the 3.12 job
+    # log read 3650 / 4 / 2 (BASELINE.md's current figure).
+    "52230888680": "GitHub Actions run id, not a commit: the 2026-12-28 3.1.1 catalog-review branch run whose 3.12 log read 3650 / 4 / 2",
     # The host-surface patch's CI run (the 3.0.1 figures read pass).
     "38775407380": "GitHub Actions run id, not a commit: the 2026-10-15 guard flap",
     # Same shape, same reason: EM-608's draft cites the 2026-10-18 warm-p95 flap's
