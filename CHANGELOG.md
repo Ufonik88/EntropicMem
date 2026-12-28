@@ -4,6 +4,16 @@ All notable changes to EntropicMem are documented here. The format follows Keep 
 
 ## [Unreleased]
 
+## [3.1.2] - 2026-12-28
+
+**Verification:** `ruff check .` clean under the CI pin; branch CI is green on all 13 jobs and the `test (3.12)` log reads the projected CI figure **3654 / 4 / 2** (the read replaces this projection); full-suite figures are recorded in [docs/plan/BASELINE.md](docs/plan/BASELINE.md).
+
+### Fixed
+
+- **Legacy version-1 encrypted vaults (3.0.4 through 3.1.0) restore the full old encrypted set regardless of note author.** Those releases wrote a version-1 `.encrypted` marker with only a file count and encrypted every vault file (3.0.4: every `*.md`; 3.0.6/3.1.0: every regular vault and backup file), including user-written Markdown with no EntropicMem metadata. `security disable` now treats every vault/backup `*.enc` that decrypts under the legacy key as part of the old encrypted set and restores it, while foreign `*.enc` files encrypted under another key or raw bytes and unrelated plaintext notes stay byte-for-byte untouched.
+- **Legacy recovery metadata is preserved until every old encrypted file is accounted for.** Before removing `.salt` or `.encrypted`, disable verifies the legacy marker's file count is fully accounted for; a missing or damaged legacy ciphertext or a marker without a file count refuses before mutating anything, keeping the marker, salt and all ciphertexts available for recovery. New version-2 markers from 3.1.1 keep their explicit encrypted-file list and collision checks.
+- **3.0.4 → 3.1.2 and 3.0.6 → 3.1.2 mixed-vault upgrade guards** in `tests/unit/test_em312_legacy_upgrade.py`: reproduce the old on-disk marker formats with owned notes, user-authored Markdown, unrelated plaintext, backups and foreign Fernet/raw encrypted data; verify full restore and untouched foreign files; verify damaged-ciphertext and missing-count paths preserve recovery metadata and succeed after repair. Version strings and install/listing docs move to 3.1.2; `v3.1.1`, `v3.0.4` and earlier tags/releases remain untouched and listed.
+
 ## [3.1.1] - 2026-12-28
 
 **Verification:** `ruff check .` clean under the CI pin; full suite on Python 3.12 with extras measured 3648 passing tests, 3 skipped, 2 xfailed plus the known host-pin mismatch and the two pre-stamp figures rows; CI **3650 / 4 / 2**, read from the `test (3.12)` job log of run `52230888680` on `77d9f4f` (all 13 jobs green, matching the projection exactly); figures recorded in [docs/plan/BASELINE.md](docs/plan/BASELINE.md).

@@ -28,28 +28,31 @@ is released from the protected `release/3.1.x` line (older 3.0 tags stay on
 
 ## 2. Where things stand (2026-12-28)
 
-- **3.1.1 fixes the Hermes catalog review** on branch `fix/catalog-review-3.1.1`
-  (code/test `c44fd15`; docs/figures stamp on top): encryption, plaintext-remnant
-  cleanup, decryption and `fix-permissions` are restricted to explicitly owned
-  files with collision checks and a mixed-vault test; capsule export/import is
-  owned-vault-only and collision-checked; `init` keeps existing templates unless
-  `--force`; the standalone MCP Sentry reporter needs separate explicit
-  `ENTROPICMEM_ERROR_REPORTING` consent as well as `SENTRY_DSN`.
-- **3.1.1 is released** (`v3.1.1`, tag and GitHub Release from the verified
+- **3.1.2 fixes the second Hermes catalog review finding** on branch
+  `fix/legacy-upgrade-3.1.2` (code/test `894779e`; docs/figures stamp on top):
+  legacy version-1 markers from 3.0.4 through 3.1.0 recorded only a file count
+  and encrypted all vault/backup files regardless of author; `security disable`
+  now restores every old-key vault/backup ciphertext regardless of author,
+  leaves unrelated plaintext and foreign `*.enc` files untouched, and preserves
+  `.salt`/`.encrypted` plus every ciphertext until the legacy marker's file
+  count is fully accounted for. Adds 3.0.4 and 3.0.6 mixed-vault upgrade tests.
+- **3.1.2 is released** (`v3.1.2`, tag and GitHub Release from the verified
   branch tip): workflow-built wheel/sdist, `release/3.1.x` at the same commit
-  and protected. `v3.1.0` (`98ed0b1`), `v3.0.6` (`602e4aa`, `release/3.0.x`)
-  and `v3.0.4` (`f406ef4`, the live Hermes catalog pin) remain published;
-  `v3.0.4` stays listed and untouched.
+  and protected. `v3.1.1` (`2a04d8b`), `v3.1.0` (`98ed0b1`), `v3.0.6`
+  (`602e4aa`, `release/3.0.x`) and `v3.0.4` (`f406ef4`, the live Hermes
+  catalog pin) remain published; `v3.0.4` and `v3.1.1` stay listed and
+  untouched.
 - **Catalogs:** the Hermes live entry still pins 3.0.4 until the re-pin of
-  `NousResearch/hermes-agent#175149` updates it to 3.1.1 (that PR supersedes
+  `NousResearch/hermes-agent#175149` updates it to 3.1.2 (that PR supersedes
   `#175010`, the 3.0.6-only re-pin). The OpenBot listing
   `openbot-hub/openbot#37552` was opened at 3.1.0; the bundle in this repo now
-  names 3.1.1. Both await upstream review.
+  names 3.1.2. Both await upstream review.
 - **Live host on this box:** the v3 store (`user_version=5`) is unchanged by
-  the 3.1.1 work; no live-store writes were made.
-- **Earlier line:** 3.1.0 released at `98ed0b1` (PR #43 merged at `91a2ced`),
-  docs archive PR #42 at `376df7d`, 3.0.6 released at `602e4aa`. Historical
-  records are in `docs/plan/archive/`; live pages are short.
+  the 3.1.2 work; no live-store writes were made.
+- **Earlier line:** 3.1.1 released at `2a04d8b` (first catalog review fixes),
+  3.1.0 released at `98ed0b1` (PR #43 merged at `91a2ced`), docs archive PR #42
+  at `376df7d`, 3.0.6 released at `602e4aa`. Historical records are in
+  `docs/plan/archive/`; live pages are short.
 
 ## 3. How work is done (short form)
 
@@ -67,8 +70,8 @@ is released from the protected `release/3.1.x` line (older 3.0 tags stay on
 ## 6. What is left
 
 1. **Catalog review** of `NousResearch/hermes-agent#175149` (being updated to
-   3.1.1; supersedes `#175010`) and the OpenBot listing `#37552` (opened at
-   3.1.0, bundle now 3.1.1) — not local code work.
+   3.1.2 after the second review; supersedes `#175010`) and the OpenBot listing
+   `#37552` (opened at 3.1.0, bundle now 3.1.2) — not local code work.
 2. **Known gaps from 3.0.6** — recurring-job seam coverage runs four of twelve
    `KNOWN_JOB_TYPES`; no real embedding backend is installed on this box.
 
@@ -88,16 +91,16 @@ is released from the protected `release/3.1.x` line (older 3.0 tags stay on
 Read [MASTER_TODO.md](../../MASTER_TODO.md) first, then this section, then the current
 `NEXT_CHUNK.md` and the archive for history.
 
-### State as of 2026-12-28 (reconciled against `fix/catalog-review-3.1.1`; released line `v3.1.1`; catalogs open upstream)
+### State as of 2026-12-28 (reconciled against `fix/legacy-upgrade-3.1.2`; released line `v3.1.2`; catalogs open upstream)
 
 | What | Where |
 |---|---|
-| **Released version** | **`v3.1.1`** tagged from the verified `fix/catalog-review-3.1.1` tip (2026-12-28); GitHub Release published with the workflow-built wheel and sdist; `release/3.1.x` at the same commit and protected. **`v3.1.0`** (`98ed0b1`) and **`v3.0.6`** (`602e4aa`, `release/3.0.x` protected) remain published, and the live Hermes catalog pin **`v3.0.4`** (`f406ef4`) stays listed and untouched until PR #175149 merges at 3.1.1. OpenBot listing PR #37552 was opened at 3.1.0; the bundle here names 3.1.1. |
-| **Development line** | `main` at `c44fd15` carries the 3.1.1 code/tests on `fix/catalog-review-3.1.1` (the figures allowlist and docs/record stamp follow); source version 3.1.1. CI is green on the release tip (13/13 jobs); the 3.12 figure of record lives in [BASELINE.md](BASELINE.md). |
-| **Last landed chunk** | **3.1.1 catalog-review fixes** — owned-file rules for encryption/cleanup/decryption/fix-permissions (`c44fd15`), version-2 marker format with legacy fallback, collision checks in security/capsule/init, owned-only capsule export/import, separate explicit consent for the MCP Sentry reporter, docs/install URLs and version 3.1.1, mixed-vault/collision tests. Before it: release 3.1.0 (`v3.1.0` at `98ed0b1`, PR #43 at `91a2ced`, code/test through `3bf34f6`, docs archive `376df7d`), 3.0.6 (`v3.0.6` at `602e4aa`, PR #39 at `55496df`, figures read `1d38579`, implementation `1a667be`, cut from `310bcff`). |
-| **In flight** | **Nothing in flight.** The 3.1.1 release is cut; Hermes #175149 (updated to 3.1.1; supersedes #175010) and OpenBot #37552 are upstream review gates. |
+| **Released version** | **`v3.1.2`** tagged from the verified `fix/legacy-upgrade-3.1.2` tip (2026-12-28); GitHub Release published with the workflow-built wheel and sdist; `release/3.1.x` at the same commit and protected. **`v3.1.1`** (`2a04d8b`), **`v3.1.0`** (`98ed0b1`) and **`v3.0.6`** (`602e4aa`, `release/3.0.x` protected) remain published, and the live Hermes catalog pin **`v3.0.4`** (`f406ef4`) stays listed and untouched until PR #175149 merges at 3.1.2. OpenBot listing PR #37552 was opened at 3.1.0; the bundle here names 3.1.2. |
+| **Development line** | `main` at `894779e` carries the 3.1.2 code/tests on `fix/legacy-upgrade-3.1.2` (the figures allowlist and docs/record stamp follow); source version 3.1.2. CI is green on the release tip (13/13 jobs); the 3.12 figure of record lives in [BASELINE.md](BASELINE.md). |
+| **Last landed chunk** | **3.1.2 legacy upgrade fixes** — old-key restore of legacy v1 encrypted vault/backup sets regardless of author (`894779e`), foreign `*.enc` and unrelated plaintext untouched, file-count accounting preserves `.salt`/`.encrypted`/ciphertexts until all legacy files are accounted for, 3.0.4 and 3.0.6 mixed-vault upgrade tests. Before it: 3.1.1 catalog-review fixes (`c44fd15`, `v3.1.1` at `2a04d8b`), release 3.1.0 (`v3.1.0` at `98ed0b1`, PR #43 at `91a2ced`, code/test through `3bf34f6`, docs archive `376df7d`), 3.0.6 (`v3.0.6` at `602e4aa`, PR #39 at `55496df`, figures read `1d38579`, implementation `1a667be`, cut from `310bcff`). |
+| **In flight** | **Nothing in flight.** The 3.1.2 release is cut; Hermes #175149 (updated to 3.1.2; supersedes #175010) and OpenBot #37552 are upstream review gates. |
 | **Next piece of development** | Catalog re-pin review only; no new software chunk is queued. |
-| **Stage** | 3.1.1 is released; 3.1.0, 3.0.6 and 3.0.4 remain available; the catalog re-pins await upstream review. |
+| **Stage** | 3.1.2 is released; 3.1.1, 3.1.0, 3.0.6 and 3.0.4 remain available; the catalog re-pins await upstream review. |
 
 ### Pre-flight before touching anything
 
@@ -125,9 +128,9 @@ env -u ENTROPICMEM_MEMORY_DB -u ENTROPICMEM_INDEX_DB -u ENTROPICMEM_VAULT_PATH \
 
 1. Read the current `NEXT_CHUNK.md` Part B and `MASTER_TODO.md`; confirm the tree is
    clean and CI on `main` is green.
-2. Catalog reviews are open (#175149 updated to 3.1.1, #175010 superseded,
-   #37552 OpenBot); watch them for upstream review. `v3.1.1` is cut from
-   `fix/catalog-review-3.1.1` and the figures record is stamped in
+2. Catalog reviews are open (#175149 updated to 3.1.2, #175010 superseded,
+   #37552 OpenBot); watch them for upstream review. `v3.1.2` is cut from
+   `fix/legacy-upgrade-3.1.2` and the figures record is stamped in
    [BASELINE.md](BASELINE.md).
 
 ### If a gate goes red

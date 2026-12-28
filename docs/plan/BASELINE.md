@@ -26,11 +26,13 @@ other three.
 
 | Environment | Command | Triple |
 |---|---|---|
-| **CI, `test` job, Python 3.12** (the figure of record) | `pytest -q tests/` | **3650 passed, 4 skipped, 2 xfailed** *(read from the `test (3.12)` job log of run `52230888680` on the 3.1.1 docs commit `77d9f4f`; all 13 jobs green on that exact SHA)* |
-| This box, bare (`.venv311`, no extras) | `pytest -q tests/` | **3547 passed, 28 skipped, 2 xfailed** |
-| This box, + the private digest list | `ENTROPICMEM_PRIVACY_DIGESTS_FILE=… pytest -q` | **3548 passed, 27 skipped, 2 xfailed** |
-| This box, CI-equivalent (`.venv` 3.12 + extras + digest) | `pytest -q tests/` | **3652 passed, 2 skipped, 2 xfailed** |
-| This box, Python 3.10 (`.venv310`, CI pins) | `pytest -q tests/` | **3652 passed, 2 skipped, 2 xfailed** |
+| **CI, `test` job, Python 3.12** (the figure of record) | `pytest -q tests/` | **3654 passed, 4 skipped, 2 xfailed** *(projected from the 3.1.2 suite count on `894779e`; the green branch CI read replaces this projection)* |
+| This box, bare (`.venv311`, no extras) | `pytest -q tests/` | **3547 passed, 32 skipped, 2 xfailed** |
+| This box, + the private digest list | `ENTROPICMEM_PRIVACY_DIGESTS_FILE=… pytest -q` | **3548 passed, 31 skipped, 2 xfailed** |
+| This box, CI-equivalent (`.venv` 3.12 + extras + digest) | `pytest -q tests/` | **3656 passed, 2 skipped, 2 xfailed** |
+| This box, Python 3.10 (`.venv310`, CI pins) | `pytest -q tests/` | **3656 passed, 2 skipped, 2 xfailed** |
+
+Read as at `894779e` (the 3.1.2 legacy-upgrade code/test commit on `fix/legacy-upgrade-3.1.2`; the figures allowlist and docs/record stamp follow). The 3.1.2 tree adds four legacy-upgrade guards in `tests/unit/test_em312_legacy_upgrade.py` (3.0.4 and 3.0.6/3.1.0 mixed-vault restore, damaged ciphertexts preserving recovery metadata, missing count preserving recovery metadata); all four are cryptography-guarded and skip on the bare box, so the bare row gains four skips and the CI-equivalent ladder gains four passes: bare **3547 / 32 / 2**, digest **3548 / 31 / 2**, CI-equiv **3656 / 2 / 2** and Python 3.10 **3656 / 2 / 2**. CI is **3654 / 4 / 2**, **projected** from the CI-equivalent by the host-pin relation until the branch run's `test (3.12)` log is read.
 
 Read as at `e0b1a31` (the figures allowlist commit for run `52230888680`; the code/test tree is `c44fd15`, whose allowlist edit changes no test count, and the docs/record stamp is one commit later). The 3.1.1 tree adds 18 test cases over the 3.1.0 record: 8 mixed-vault/collision/capsule/init/restore guards in `tests/unit/test_em311_catalog_review.py` (three cryptography-guarded tests skip on the bare box) and 10 separate-consent guards in `tests/test_em_observability.py`. The full suite ran on this box on Python 3.12 with the extras and without the private digest list: **3648 passing tests, 3 skipped, 2 xfailed** plus the one known host-pin mismatch and the two pre-stamp figures-guard rows this record replaces; the CI-equivalent ladder is **3652 / 2 / 2** and Python 3.10 carries the same pinned count, so bare/digest are **3547 / 28 / 2** and **3548 / 27 / 2**. CI is **3650 / 4 / 2**, **read** from the `test (3.12)` job log of run `52230888680` on `77d9f4f` (all 13 jobs green): the four CI skips are the two ops tests and the two absent-host pin tests, exactly the host-pin relation, and the run read the projection back exactly (the pre-stamp branch run read 3648 passing tests with only the two figures guards red, plus 4 skipped and 2 xfailed).
 
@@ -659,12 +661,12 @@ checkout, so its row shows the four skips.
 record; the measured ladder below carries the rest):
 
 ```
-bare          3547 / 28 / 2
-+ extras      +104 passed, −25 skipped   (fastapi/crypto/numpy files incl. eight crypto guards)
+bare          3547 / 32 / 2
++ extras      +108 passed, −29 skipped   (fastapi/crypto/numpy files incl. twelve crypto guards)
 + digest list +1 passed,  −1 skipped    (test_no_personal_data.py)
-= CI-equiv    3652 /  2 / 2
+= CI-equiv    3656 /  2 / 2
 − host pins   −2 passed,  +2 skipped    (the two hermes-agent tests skip in CI)
-= CI          3650 /  4 / 2   (read from run 52230888680's test (3.12) log at 77d9f4f)
+= CI          3654 /  4 / 2   (projected from the CI-equivalent by the host-pin relation)
 ```
 
 ## Citing CI evidence — one trap

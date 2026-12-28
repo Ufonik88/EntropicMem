@@ -29,8 +29,9 @@ irreversible decision.
 - **`main`** — the 3.x development line (`em/__init__.py` is the single source
   for the current version; 3.1.0 candidate work is prepared here). All
   development happens here. Protected: no force-push, no deletion.
-- **`release/3.1.x`** — the current released line (`v3.1.1`, with `v3.1.0` at
-  `98ed0b1` as the prior tag), protected. **`release/3.0.x`** carries the
+- **`release/3.1.x`** — the current released line (`v3.1.2`, with `v3.1.1` at
+  `2a04d8b` and `v3.1.0` at `98ed0b1` as the prior tags), protected.
+  **`release/3.0.x`** carries the
   published 3.0 tags (`v3.0.6` newest); the Hermes catalog currently pins
   **3.0.4** (live check in §4) and that published release stays listed.
 - **`release/2.8.x`** — the previous released line, tip `7e02412` = **v2.8.1**,
@@ -153,14 +154,19 @@ maintainer `Ufonik88`, tier `community`, `requires_hermes: ">=0.21.6"`, and
 capabilities matching `plugin.yaml` exactly (9 `provides_tools`, 6
 `provides_hooks`). That SHA is the `v3.0.4` tag commit on `release/3.0.x`;
 `v3.0.4` stays listed and its tag/release were not changed.
-`v3.1.1` is the current release (2026-12-28) and fixes the review on the
-3.1.0 pin: ownership-scoped encryption/cleanup/restore with collision checks
-and mixed-vault coverage, owned-only capsule export/import, and separate
-explicit consent for the standalone MCP Sentry reporter.
-`NousResearch/hermes-agent#175149` is the single re-pin being updated to
-3.1.1 (it supersedes the 3.0.6-only `#175010`); the OpenBot listing
+`v3.1.2` is the current release (2026-12-28) and fixes the second review on
+the 3.1.1 pin: legacy version-1 encrypted vaults/backups from 3.0.4 through
+3.1.0 restore every old-key ciphertext regardless of author, foreign encrypted
+files and unrelated plaintext stay untouched, and `.salt`/`.encrypted` plus
+ciphertexts are preserved until the legacy marker's file count is fully
+accounted for. It carries the 3.1.1 fixes too: ownership-scoped
+encryption/cleanup/restore with collision checks and mixed-vault coverage,
+owned-only capsule export/import, and separate explicit consent for the
+standalone MCP Sentry reporter. `v3.0.4` and `v3.1.1` stay listed and
+untouched. `NousResearch/hermes-agent#175149` is the single re-pin being updated
+to 3.1.2 (it supersedes the 3.0.6-only `#175010`); the OpenBot listing
 `openbot-hub/openbot#37552` was opened at 3.1.0 and the repo bundle now names
-3.1.1.
+3.1.2.
 
 ---
 

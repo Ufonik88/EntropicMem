@@ -85,10 +85,11 @@ owner-approved act (`entropicmem memory upgrade --yes`). Development code
 refuses live paths for migrations unless `ENTROPICMEM_ALLOW_LIVE_MIGRATION=1` is
 set.
 
-**Where this sits in the plan:** the current published release is 3.1.1 (the
-Hermes catalog still pins 3.0.4 until the 3.1.1 re-pin PR lands; the 3.0.6 and
-3.1.0 re-pin PRs predate it). The 2.8.x line remains on `release/2.8.x` for its
-users. What is built, what is next, and the rules for changing either, live in
+**Where this sits in the plan:** the current published release is 3.1.2 (the
+Hermes catalog still pins 3.0.4 until the 3.1.2 re-pin PR lands; the 3.1.1,
+3.0.6 and 3.1.0 re-pin PRs predate it). The 2.8.x line remains on
+`release/2.8.x` for its users. What is built, what is next, and the rules for
+changing either, live in
 [`plan/REMAINING_PLAN.md`](plan/REMAINING_PLAN.md) (§2 is the state, §11 is the
 cold-start page) and [`plan/NEXT_CHUNK.md`](plan/NEXT_CHUNK.md), which holds
 exactly one chunk ahead.
