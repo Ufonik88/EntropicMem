@@ -6,7 +6,7 @@ All notable changes to EntropicMem are documented here. The format follows Keep 
 
 ## [3.1.2] - 2026-12-28
 
-**Verification:** `ruff check .` clean under the CI pin; branch CI is green on all 13 jobs and the `test (3.12)` log reads the projected CI figure **3654 / 4 / 2** (the read replaces this projection); full-suite figures are recorded in [docs/plan/BASELINE.md](docs/plan/BASELINE.md).
+**Verification:** `ruff check .` clean under the CI pin; branch CI is green on all 13 jobs and the `test (3.12)` log reads CI **3654 / 4 / 2**, read from run `52352128985` on `0a67bce` (matching the projection exactly); full-suite figures are recorded in [docs/plan/BASELINE.md](docs/plan/BASELINE.md).
 
 ### Fixed
 
